@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { checkCss, checkLines } from './check.mjs';
+
+const css = (s) => checkCss(s).length;
+
+test('erlaubte Werte gehen durch', () => {
+  assert.deepEqual(checkCss(`
+    .a { color: var(--ink); padding: var(--space-2) calc(var(--space-3) + env(safe-area-inset-left)); margin: 0 auto; gap: 2px; }
+    .a:hover { font-size: var(--text-sm); z-index: var(--z-header); border-radius: 50%; white-space: nowrap; }
+    @media (min-width: 961px) { .b { width: 340px; border: 1px solid var(--line); } }
+    /* padding: 13px; color: #fff */`), []);
+});
+
+test('jeder Verstoß wird erkannt', () => {
+  for (const bad of ['color: #fff', 'background: rgba(0,0,0,.5)', 'color: white', 'padding: 13px', 'margin: 0 -10px', 'gap: 0.5rem',
+    'font-size: 14px', 'font: 700 14px Arial', 'font-family: Arial', 'z-index: 9999', 'border-radius: 12px', 'display: none !important',
+    'backdrop-filter: blur(2px)', 'background: linear-gradient(red, blue)', '--eigene: #123456', 'animation: spin 1s infinite']) {
+    assert.ok(css(`.a { ${bad}; }`) > 0, bad);
+    assert.ok(css(`.a{display:block;${bad}}`) > 0, `${bad} (kompakt)`);
+  }
+  for (const w of ['(max-width: 700px)', '(width <= 700px)', '(min-width: 40em)']) assert.equal(css(`@media ${w} { .a { margin: 0 } }`), 1, w);
+});
+
+test('Zeilenregeln', () => {
+  const bad = [['js', 'if (confirm("x"))'], ['js', 'el.innerHTML = x'], ['js', 'await fetch("/api")'], ['js', 'html`<p style="x">`'],
+    ['html', '<script>x</script>'], ['html', '<a onclick="x">'], ['html', '<link href="https://x.de/a.css">'],
+    ['rs', 'let mut tx = db.begin().await?;'], ['js', '// a \u2014 b']];
+  for (const [ext, line] of bad) assert.equal(checkLines(ext, line).length, 1, line);
+  const ok = [['js', 'await confirmDialog({})'], ['js', 'render(el, html`<p>`)'], ['html', '<script type="module" src="/a.js"></script>'], ['rs', 'begin_write(&db)']];
+  for (const [ext, line] of ok) assert.deepEqual(checkLines(ext, line), [], line);
+  assert.equal(checkLines('js', '\n'.repeat(601)).length, 1);
+});
+
+test('Farbpaare der Tokens erreichen 4,5:1 in Tag und Nacht', () => {
+  const text = readFileSync(new URL('../web/css/tokens.css', import.meta.url), 'utf8');
+  const vars = (re) => Object.fromEntries([...text.match(re)[1].matchAll(/(--[\w-]+):\s*(#[0-9A-F]{6})/gi)].map((m) => [m[1], m[2]]));
+  const day = vars(/\n:root \{([\s\S]*?)\n\}/);
+  const night = { ...day, ...vars(/\n:root\.is-night \{([\s\S]*?)\n\}/) };
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const [mode, t] of [['Tag', day], ['Nacht', night]]) {
+    const pairs = ['--ink', '--ink-2', '--muted', '--red', '--yellow-deep'].flatMap((fg) => ['--paper', '--surface'].map((bg) => [fg, bg]));
+    pairs.push(['--on-color', '--red'], ['--on-color', '--blue'], ['--on-color', '--green'], ['--on-yellow', '--yellow'], ['--paper', '--ink']);
+    for (const [fg, bg] of pairs) assert.ok(ratio(t[fg], t[bg]) >= 4.5, `${mode}: ${fg} auf ${bg} hat ${ratio(t[fg], t[bg]).toFixed(2)}`);
+  }
+});

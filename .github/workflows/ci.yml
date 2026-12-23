@@ -1,0 +1,20 @@
+name: Kit prüfen
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: node --test tools/check.test.mjs
+      - run: cargo test --locked --features testing
+        working-directory: rust
+      # Eine frische App aus der Vorlage muss alle Regeln und Tests bestehen.
+      - run: node tools/new-app.mjs /tmp/probe probe "Probe" && cd /tmp/probe && node kit/check.mjs && cargo test
+      - run: npm ci && npx playwright install --with-deps chromium && npm test
+        working-directory: /tmp/probe/tests/e2e
