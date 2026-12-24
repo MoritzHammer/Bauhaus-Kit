@@ -58,6 +58,22 @@ test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mehr');
 });
 
+test('Abbruch mitten in der Antwort bleibt ein Abbruch und wird kein leeres Ergebnis', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const { api } = await import('/kit/js/api.js');
+    const stop = new AbortController();
+    // Die Antwort hat begonnen, ihr Inhalt kommt aber nie an.
+    window.fetch = async (url, { signal }) => Object.assign(new Response(null, { headers: { 'content-type': 'application/json' } }), {
+      json: () => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); }),
+    });
+    const answer = api.get('/api/entries', { signal: stop.signal }).then((data) => `Ergebnis ${data}`, (err) => err.name);
+    setTimeout(() => stop.abort(), 50);
+    return answer;
+  });
+  expect(result).toBe('AbortError');
+});
+
 test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) => {
   await page.route('**/api/entries', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
   await page.goto('/');
@@ -98,6 +114,15 @@ test('Offline: Seite und erlaubte Daten bleiben lesbar', async ({ page, context 
   await page.reload();
   await expect(page.locator('.list-row')).toHaveCount(1);
   await expect(page.getByText('Offline. Du siehst gespeicherte Daten.')).toBeVisible();
+});
+
+test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
+  const plain = [];
+  page.on('request', (r) => { if (/\.(js|css)$/.test(new URL(r.url()).pathname) && !/\?v=[0-9a-f]{16}$/.test(r.url())) plain.push(r.url()); });
+  await page.goto('/');
+  await expect(page.locator('#main h1')).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(plain).toEqual([]);
 });
 
 test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
