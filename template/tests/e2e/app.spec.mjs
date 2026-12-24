@@ -58,6 +58,22 @@ test('Späte Antwort überschreibt die neue Ansicht nicht', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mehr');
 });
 
+test('Abbruch mitten in der Antwort bleibt ein Abbruch und wird kein leeres Ergebnis', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const { api } = await import('/kit/js/api.js');
+    const stop = new AbortController();
+    // Die Antwort hat begonnen, ihr Inhalt kommt aber nie an.
+    window.fetch = async (url, { signal }) => Object.assign(new Response(null, { headers: { 'content-type': 'application/json' } }), {
+      json: () => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); }),
+    });
+    const answer = api.get('/api/entries', { signal: stop.signal }).then((data) => `Ergebnis ${data}`, (err) => err.name);
+    setTimeout(() => stop.abort(), 50);
+    return answer;
+  });
+  expect(result).toBe('AbortError');
+});
+
 test('Fehler steht auf der Seite und lässt sich wiederholen', async ({ page }) => {
   await page.route('**/api/entries', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Kaputt."}' }));
   await page.goto('/');
