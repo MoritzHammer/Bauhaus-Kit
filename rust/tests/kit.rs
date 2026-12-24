@@ -146,3 +146,20 @@ async fn health_ohne_anmeldung() {
     let (status, body): (u16, Value) = testing::send(&app, req("GET", "/health", &[]), "203.0.113.9").await;
     assert_eq!((status, body["status"].as_str()), (200, Some("ok")));
 }
+
+static M3: sqlx::migrate::Migrator = sqlx::migrate!("tests/m3");
+
+#[tokio::test]
+async fn bestandsapp_legt_users_selbst_an() {
+    let mut config = testing::config("bestand");
+    config.own_users_table = true;
+    let kit = Kit::init(config, &M3).await.unwrap();
+    let api = Router::new().route("/me", get(|u: CurrentUser| async move { Json(json!({ "id": u.id })) }));
+    let app = app::<Web>(&kit, api);
+    let (status, body) = testing::call(&app, "alice", "GET", "/api/me", None).await;
+    assert_eq!(status, 200);
+    assert!(body["id"].as_i64().is_some());
+    // Die Spalte der App ist da, das Kit hat die Tabelle nicht vorher angelegt.
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'email'").fetch_one(&kit.db).await.unwrap();
+    assert_eq!(n, 1);
+}
