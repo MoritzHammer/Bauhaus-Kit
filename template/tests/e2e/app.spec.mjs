@@ -100,6 +100,15 @@ test('Offline: Seite und erlaubte Daten bleiben lesbar', async ({ page, context 
   await expect(page.getByText('Offline. Du siehst gespeicherte Daten.')).toBeVisible();
 });
 
+test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
+  const plain = [];
+  page.on('request', (r) => { if (/\.(js|css)$/.test(new URL(r.url()).pathname) && !/\?v=[0-9a-f]{16}$/.test(r.url())) plain.push(r.url()); });
+  await page.goto('/');
+  await expect(page.locator('#main h1')).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(plain).toEqual([]);
+});
+
 test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => navigator.serviceWorker.controller);

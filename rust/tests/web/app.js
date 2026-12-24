@@ -1,1 +1,3 @@
-let a = 1;
+import { a } from './teil.js';
+
+console.log(a);

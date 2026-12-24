@@ -137,7 +137,15 @@ async fn web_dateien_und_service_worker() {
     let sw = get("/sw.js", None).await;
     let text = String::from_utf8(axum::body::to_bytes(sw.into_body(), 10_000).await.unwrap().to_vec()).unwrap();
     assert!(!text.contains("__KIT_"), "{text}");
-    assert!(text.contains(r#"["/","/app.js"]"#), "{text}");
+    let version = text.split('\'').nth(1).unwrap();
+    assert!(text.contains(&format!(r#"["/","/app.js?v={version}","/teil.js?v={version}"]"#)), "{text}");
+
+    // Ein Proxy darf sich .js und .css merken: Jede Adresse trägt die Version, auch in import.
+    let body = |resp: axum::response::Response| async { String::from_utf8(axum::body::to_bytes(resp.into_body(), 10_000).await.unwrap().to_vec()).unwrap() };
+    let page = get("/", None).await;
+    assert_eq!(page.headers()["etag"].to_str().unwrap(), format!("\"{version}\""));
+    assert!(body(page).await.contains(&format!(r#"src="/app.js?v={version}""#)));
+    assert!(body(get("/app.js?v=alt", None).await).await.contains(&format!("'./teil.js?v={version}'")));
 }
 
 #[tokio::test]
