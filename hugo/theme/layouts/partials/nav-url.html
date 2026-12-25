@@ -1,0 +1,2 @@
+{{- /* Aufruf: partial "nav-url.html" (dict "page" . "url" .URL). Anker (#abschnitt) zeigen auf allen Seiten auf die Startseite. */ -}}
+{{- if and (hasPrefix .url "#") (not .page.IsHome) }}{{ print site.Home.RelPermalink .url }}{{ else }}{{ .url }}{{ end -}}

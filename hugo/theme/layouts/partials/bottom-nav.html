@@ -1,10 +1,11 @@
 {{- /* Drei bis fünf feste Ziele. Mehr Einträge im Menü erscheinen nur oben. */ -}}
 {{- $page := . -}}
 {{- if and (ge (len site.Menus.main) 3) (le (len site.Menus.main) 5) }}
-<nav class="bottom-nav" aria-label="Hauptziele">
+<nav class="bottom-nav" aria-label="{{ i18n "nav_aria" }}">
   {{- range site.Menus.main }}
-  {{- $active := cond (eq .URL "/") $page.IsHome (and (not $page.IsHome) (hasPrefix $page.RelPermalink .URL)) }}
-  <a href="{{ .URL }}"{{ if $active }} aria-current="page"{{ end }}>{{ partial "icon.html" (.Params.icon | default "list") }}{{ .Name }}</a>
+  {{- $url := partial "nav-url.html" (dict "page" $page "url" .URL) }}
+  {{- $active := and (not (hasPrefix .URL "#")) (cond (eq .URL site.Home.RelPermalink) $page.IsHome (and (not $page.IsHome) (hasPrefix $page.RelPermalink .URL))) }}
+  <a href="{{ $url }}"{{ with .Params.section }} data-section="{{ . }}"{{ end }}{{ if $active }} aria-current="page"{{ end }}>{{ partial "icon.html" (.Params.icon | default "list") }}{{ .Name }}</a>
   {{- end }}
 </nav>
 {{- end }}

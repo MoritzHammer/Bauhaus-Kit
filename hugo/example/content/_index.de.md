@@ -7,9 +7,5 @@ links:
     url: https://library.moritzhammer.org/
     icon: list
     mark: Neu
-  - title: Habits
-    text: Gewohnheiten verfolgen
-    url: https://habits.moritzhammer.org/
-    icon: user
 ---
-Willkommen. Diese Startseite zeigt den Aufbau mit Linkkarten.
+Willkommen. Diese Startseite zeigt Linkkarten und ein Dienst-Raster.

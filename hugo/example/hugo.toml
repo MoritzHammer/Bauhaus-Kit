@@ -1,6 +1,6 @@
 baseURL = "http://localhost:1313/"
-languageCode = "de"
 defaultContentLanguage = "de"
+defaultContentLanguageInSubdir = false
 title = "Beispiel"
 theme = "bauhaus-kit"
 disableKinds = ["taxonomy", "term", "RSS"]
@@ -8,29 +8,58 @@ disableKinds = ["taxonomy", "term", "RSS"]
 [params]
 description = "Eine statische Seite im Stil der Bibliothek."
 footer = "Gebaut mit dem Bauhaus-Kit."
+ogLocale = "de_DE"
 
-[[menus.main]]
+[languages.de]
+languageName = "DE"
+languageCode = "de-DE"
+weight = 1
+[languages.de.menus]
+[[languages.de.menus.main]]
 name = "Start"
 url = "/"
 weight = 1
-[menus.main.params]
+[languages.de.menus.main.params]
 icon = "home"
-
-[[menus.main]]
+[[languages.de.menus.main]]
+name = "Dienste"
+url = "#dienste"
+weight = 2
+[languages.de.menus.main.params]
+icon = "list"
+section = "dienste"
+[[languages.de.menus.main]]
 name = "Info"
 url = "/info/"
-weight = 2
-[menus.main.params]
-icon = "info"
-
-[[menus.main]]
-name = "Kontakt"
-url = "/kontakt/"
 weight = 3
-[menus.main.params]
-icon = "mail"
-
-[[menus.footer]]
-name = "Impressum"
-url = "/impressum/"
+[languages.de.menus.main.params]
+icon = "info"
+[[languages.de.menus.profile]]
+name = "GitHub"
+url = "https://github.com/"
 weight = 1
+
+[languages.en]
+languageName = "EN"
+languageCode = "en-US"
+weight = 2
+[languages.en.menus]
+[[languages.en.menus.main]]
+name = "Home"
+url = "/en/"
+weight = 1
+[languages.en.menus.main.params]
+icon = "home"
+[[languages.en.menus.main]]
+name = "Services"
+url = "#dienste"
+weight = 2
+[languages.en.menus.main.params]
+icon = "list"
+section = "dienste"
+[[languages.en.menus.main]]
+name = "About"
+url = "/en/info/"
+weight = 3
+[languages.en.menus.main.params]
+icon = "info"
