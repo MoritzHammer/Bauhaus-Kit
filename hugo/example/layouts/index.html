@@ -1,0 +1,10 @@
+{{ define "main" }}
+<div class="stack stack--loose">
+  <header class="hero stack" id="start">
+    <h1 class="section-title">{{ .Title }}</h1>
+    {{- with .Description }}<p class="serif-heading">{{ . }}</p>{{ end }}
+  </header>
+  <div class="prose">{{ .Content }}</div>
+  <section id="dienste" class="stack" aria-label="Dienste">{{ partial "app-grid.html" site.Data.apps }}</section>
+</div>
+{{ end }}

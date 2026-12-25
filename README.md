@@ -10,6 +10,7 @@ Gemeinsame Grundlage für selbst gehostete Apps im Stil der Bibliothek: feste We
 | `tools/` | App anlegen, Kit einspielen, Regeln prüfen |
 | `template/` | Kleine lauffähige App als Startpunkt |
 | `demo/` | Alle Bausteine zum Ansehen: `node demo/server.mjs`, dann http://127.0.0.1:4180 |
+| `hugo/` | Hugo-Theme für statische Seiten (Start- und Infoseiten) mit Beispiel |
 | `docs/DESIGN.md` | Ausführliche Designsprache mit Seitenmustern |
 
 ## Neue App
@@ -36,6 +37,15 @@ Die Vorlage bringt Bunt und Hintergründe mit. Seitenleiste und Reader bindet ei
 Alle merken sich die Auswahl auf dem Gerät. Speichert eine App die Werte selbst, gibt sie bei Hintergrund und Seitenleiste `onChange` an.
 
 Der Reader zeigt fremdes HTML in einem abgeschotteten Rahmen. Den Service Worker erreicht dieser Rahmen nicht: Offline fehlt dem Kapitel deshalb sein Style, der Text bleibt lesbar.
+
+## Hugo-Seite
+
+```bash
+node tools/sync-hugo.mjs ../meine-seite        # Theme nach themes/bauhaus-kit, Kit nach static/kit
+cd ../meine-seite && node themes/bauhaus-kit/check.mjs .
+```
+
+In `hugo.toml`: `theme = "bauhaus-kit"`, Menü `[[menus.main]]` (3 bis 5 Einträge ergeben auch die untere Leiste am Handy, `params.icon` wählt das Symbol: home, info, list, mail, link, user), optional `[[menus.footer]]`. Mehrsprachig: `[languages.xx.menus]` je Sprache, der Umschalter erscheint von selbst, Texte des Themes liegen in `i18n/` (de, en) und lassen sich in der Seite überschreiben. Menüeinträge mit `url = "#abschnitt"` und `params.section = "abschnitt"` führen zu Ankern und zeigen beim Scrollen den aktuellen Abschnitt (`aria-current="location"`). `[[menus.profile]]` erscheint im Handy-Menü. Kopf: `params.ogImage`, `ogLocale`, `noindex`, `manifest`, `appleTouchIcon`; Eigenes gehört in `layouts/partials/head-extra.html`, `body-end.html` oder ein eigenes `logo.html`. Dienst-Raster: `partial "app-grid.html"` mit Liste aus `name`, `url`, `icon` (Dateien `<icon>-light.svg` und `-dark.svg`). Die Startseite liest `links:` im Frontmatter von `content/_index.md` als Linkkarten. Shortcodes: `button`, `hint`. Ein lauffähiges Beispiel (zweisprachig, mit Ankern und App-Raster) liegt in `hugo/example/`. Die Seite muss unter `/` ausgeliefert werden (Schriften liegen unter `/kit/fonts/`). Eigene Styles kommen nach `assets/css/` und in `params.extraCSS`; `themes/` und `static/kit/` nie ändern.
 
 ## Kit in einer App aktualisieren
 

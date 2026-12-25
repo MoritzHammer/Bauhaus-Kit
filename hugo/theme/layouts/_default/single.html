@@ -1,0 +1,12 @@
+{{ define "main" }}
+<article class="stack stack--loose">
+  <header class="page-head">
+    <div class="stack stack--tight">
+      <h1 class="section-title">{{ .Title }}</h1>
+      {{- with .Description }}<p class="serif-heading">{{ . }}</p>{{ end }}
+    </div>
+    {{- with .Date }}{{ if and (not $.Date.IsZero) (not $.Params.hideDate) }}<time class="meta-label" datetime="{{ .Format "2006-01-02" }}">{{ .Format "02.01.2006" }}</time>{{ end }}{{ end }}
+  </header>
+  <div class="prose">{{ .Content }}</div>
+</article>
+{{ end }}

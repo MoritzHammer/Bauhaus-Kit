@@ -1,0 +1,2 @@
+{{- /* {{< hint kind="info" >}}Text{{< /hint >}}; ohne kind ein roter Hinweis */ -}}
+<div class="alert-box{{ if eq (.Get "kind") "info" }} alert-box--info{{ end }}">{{ .Inner | markdownify }}</div>

@@ -12,6 +12,11 @@ jobs:
         with: { node-version: 24 }
       - uses: dtolnay/rust-toolchain@stable
       - run: node --test tools/check.test.mjs
+      - name: Hugo-Beispiel bauen und prüfen
+        run: |
+          curl -sL https://github.com/gohugoio/hugo/releases/download/v0.140.2/hugo_0.140.2_linux-amd64.tar.gz | tar xz -C /tmp hugo
+          cp -r hugo/example /tmp/site && node tools/sync-hugo.mjs /tmp/site
+          cd /tmp/site && node themes/bauhaus-kit/check.mjs . && /tmp/hugo --minify
       - run: cargo test --locked --features testing
         working-directory: rust
       # Bausteine im Browser, mit derselben CSP wie in den Apps.

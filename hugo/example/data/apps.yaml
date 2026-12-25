@@ -1,0 +1,6 @@
+- name: Beispiel
+  url: https://example.org/
+  icon: /icons/beispiel
+- name: Noch eins
+  url: https://example.org/2
+  icon: /icons/beispiel

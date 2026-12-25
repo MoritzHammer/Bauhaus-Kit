@@ -1,0 +1,6 @@
+<footer class="site-footer">
+  <div class="wrap row row--between">
+    <p class="hint">{{ with site.Params.footer }}{{ . | markdownify }}{{ else }}{{ site.Title }}{{ end }}</p>
+    {{- range site.Menus.footer }}<a class="footer-link" href="{{ .URL }}">{{ .Name }}</a>{{ end }}
+  </div>
+</footer>

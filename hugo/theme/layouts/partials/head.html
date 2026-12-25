@@ -1,0 +1,46 @@
+{{- $v := readFile "static/kit/VERSION" | default "0" | chomp }}
+{{- $title := cond .IsHome site.Title (printf "%s · %s" .Title site.Title) }}
+{{- $desc := .Description | default site.Params.description }}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F5F2EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101113" media="(prefers-color-scheme: dark)">
+  <title>{{ $title }}</title>
+  {{- with $desc }}<meta name="description" content="{{ . }}">{{ end }}
+  {{- if or .Params.noindex site.Params.noindex }}
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  {{- else }}
+  <link rel="canonical" href="{{ .Permalink }}">
+  {{- if .IsTranslated }}
+  {{- range .AllTranslations }}<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">{{ end }}
+  <link rel="alternate" hreflang="x-default" href="{{ site.Home.Permalink }}">
+  {{- end }}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site.Params.siteName | default site.Title }}">
+  <meta property="og:title" content="{{ $title }}">
+  <meta property="og:url" content="{{ .Permalink }}">
+  {{- with site.Params.ogLocale }}<meta property="og:locale" content="{{ . }}">{{ end }}
+  {{- with $desc }}<meta property="og:description" content="{{ . }}">{{ end }}
+  {{- with site.Params.ogImage }}
+  <meta property="og:image" content="{{ . | absURL }}">
+  <meta property="og:image:alt" content="{{ site.Params.ogImageAlt | default $title }}">
+  <meta name="twitter:card" content="summary_large_image">
+  {{- end }}
+  {{- end }}
+  <script src="/kit/js/theme-boot.js?v={{ $v }}"></script>
+  <link rel="preload" href="/kit/fonts/big-shoulders-display-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/kit/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/kit/css/tokens.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/base.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/components.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/shell.css?v={{ $v }}">
+  {{- $css := resources.Get "css/bauhaus-site.css" | resources.Fingerprint }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}">
+  {{- range site.Params.extraCSS }}<link rel="stylesheet" href="{{ . | relURL }}">{{ end }}
+  {{- with site.Params.icon }}<link rel="icon" href="{{ . | relURL }}" type="image/svg+xml">{{ end }}
+  {{- with site.Params.appleTouchIcon }}<link rel="apple-touch-icon" sizes="180x180" href="{{ . | relURL }}">{{ end }}
+  {{- with site.Params.manifest }}<link rel="manifest" href="{{ . | relURL }}">{{ end }}
+  {{- $js := resources.Get "js/bauhaus-site.js" | resources.ExecuteAsTemplate "js/bauhaus-site.js" (dict "version" $v) | resources.Fingerprint }}
+  <script type="module" src="{{ $js.RelPermalink }}"></script>
+  {{- partial "head-extra.html" . }}
