@@ -1,0 +1,24 @@
+{{ define "main" }}
+<div class="stack stack--loose">
+  <header class="hero stack">
+    <h1 class="section-title">{{ .Title | default site.Title }}</h1>
+    {{- with .Description | default site.Params.description }}<p class="serif-heading">{{ . }}</p>{{ end }}
+    <span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>
+  </header>
+  {{- with .Content }}<div class="prose">{{ . }}</div>{{ end }}
+  {{- /* Linkkarten: im Frontmatter der Startseite links: [{title, url, text, icon, mark}] */ -}}
+  {{- with .Params.links }}
+  <section class="stack" aria-label="Dienste">
+    <div class="link-grid">
+      {{- range . }}
+      <a class="link-card" href="{{ .url }}"{{ if hasPrefix .url "http" }} rel="noopener"{{ end }}>
+        <span class="link-card-icon">{{ partial "icon.html" (.icon | default "link") }}</span>
+        <span class="grow"><span class="panel-title">{{ .title }}</span>{{ with .text }}<span class="hint link-hint">{{ . }}</span>{{ end }}</span>
+        {{- if .mark }}<span class="badge badge--mark">{{ .mark }}</span>{{ end }}
+      </a>
+      {{- end }}
+    </div>
+  </section>
+  {{- end }}
+</div>
+{{ end }}

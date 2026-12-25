@@ -97,11 +97,11 @@ export function checkLines(ext, text) {
 }
 
 /** Vergleicht die Kopie des Kits mit kit.lock.json. */
-export function checkLock(app) {
+export function checkLock(app, dirs = ['kit', 'web/kit']) {
   const lockPath = join(app, 'kit.lock.json');
-  if (!existsSync(lockPath)) return ['kit.lock.json fehlt. Kit mit tools/sync.mjs einspielen.'];
+  if (!existsSync(lockPath)) return [`kit.lock.json fehlt. Kit mit tools/${dirs[0] === 'kit' ? 'sync' : 'sync-hugo'}.mjs einspielen.`];
   const { files } = JSON.parse(readFileSync(lockPath, 'utf8'));
-  const have = new Set(['kit', 'web/kit'].flatMap((d) => walk(join(app, d))).map((p) => relative(app, p).split(sep).join('/')));
+  const have = new Set(dirs.flatMap((d) => walk(join(app, d))).map((p) => relative(app, p).split(sep).join('/')));
   const out = [];
   for (const [file, hash] of Object.entries(files)) {
     if (!have.delete(file)) out.push(`${file} fehlt.`);
@@ -111,9 +111,20 @@ export function checkLock(app) {
   return out;
 }
 
+export const HUGO_DIRS = ['themes/bauhaus-kit', 'static/kit'];
+
+/** Hugo-Seite: eigene Dateien in assets, static, layouts und content (Shortcodes) prüfen, die Kopien des Kits nur über die Sperrdatei. */
+export function checkSite(site) {
+  const own = ['assets', 'static', 'layouts'].flatMap((d) => walk(join(site, d))).filter((p) => !relative(site, p).startsWith(join('static', 'kit') + sep));
+  return checkFiles(site, checkLock(site, HUGO_DIRS), own);
+}
+
 export function checkApp(app) {
-  const problems = checkLock(app);
   const files = [...walk(join(app, 'web')), ...walk(join(app, 'src'))].filter((p) => !relative(app, p).startsWith(join('web', 'kit') + sep));
+  return checkFiles(app, checkLock(app), files);
+}
+
+function checkFiles(app, problems, files) {
   for (const file of files) {
     const ext = file.split('.').pop();
     if (!['css', 'js', 'html', 'rs'].includes(ext)) continue;
@@ -128,7 +139,8 @@ export function checkApp(app) {
 }
 
 if (process.argv[1]?.endsWith('check.mjs')) {
-  const problems = checkApp(process.argv[2] || '.');
+  const dir = process.argv[2] || '.';
+  const problems = existsSync(join(dir, 'themes/bauhaus-kit')) ? checkSite(dir) : checkApp(dir);
   for (const p of problems) console.log(p);
   console.log(problems.length ? `\n${problems.length} Verstöße gegen das Kit.` : 'Kit-Prüfung bestanden.');
   process.exit(problems.length ? 1 : 0);

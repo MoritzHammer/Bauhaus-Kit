@@ -1,0 +1,39 @@
+/* Ergänzungen für statische Seiten. Alles andere kommt aus kit/css. */
+.hero { padding-block: var(--space-6) var(--space-2); max-width: 22ch; }
+.hero .serif-heading { max-width: 28ch; }
+.tricolor { display: flex; width: 96px; height: 6px; }
+.tricolor i { flex: 1; }
+.tricolor i:nth-child(1) { background: var(--red); }
+.tricolor i:nth-child(2) { background: var(--yellow); }
+.tricolor i:nth-child(3) { background: var(--blue); }
+
+.link-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-3); }
+.link-card { display: flex; align-items: center; gap: var(--space-4); min-height: var(--tap); padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); transition: border-color var(--normal) ease, transform var(--fast) var(--ease-out); }
+.link-card-icon { display: grid; place-items: center; width: var(--tap); height: var(--tap); flex: none; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.link-card-icon svg { width: 22px; height: 22px; }
+.link-hint { display: block; }
+@media (hover: hover) { .link-card:hover { border-color: var(--ink); } }
+.link-card:active { transform: translateY(1px); }
+
+.prose { display: flex; flex-direction: column; gap: var(--space-4); max-width: 68ch; font-size: var(--text-md); line-height: 1.62; color: var(--ink-2); overflow-wrap: anywhere; }
+.prose h2 { margin-top: var(--space-5); font-family: var(--font-display); font-weight: 900; font-size: var(--title-sm); line-height: 1.04; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink); }
+.prose h3 { margin-top: var(--space-3); font-size: var(--text-lg); font-weight: 700; color: var(--ink); }
+.prose a:not(.btn) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.prose ul, .prose ol { display: flex; flex-direction: column; gap: var(--space-2); padding-left: var(--space-5); }
+.prose ul { list-style: square; }
+.prose ol { list-style: decimal; }
+.prose li::marker { color: var(--red); }
+.prose blockquote { padding-left: var(--space-4); border-left: 4px solid var(--blue); font-family: var(--font-serif); font-size: var(--text-lg); }
+.prose code { padding: 1px var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); }
+.prose pre { padding: var(--space-4); overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.prose pre code { padding: 0; background: none; border: 0; }
+.prose img { height: auto; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.prose hr { border: 0; border-top: 1px solid var(--line-strong); }
+.prose table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.prose th, .prose td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); text-align: left; }
+.prose th { font-size: var(--text-sm); color: var(--muted); }
+
+.site-footer { padding-block: var(--space-5); border-top: 1px solid var(--line); }
+.footer-link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--text-sm); font-weight: 700; color: var(--muted); }
+@media (hover: hover) { .footer-link:hover { color: var(--ink); } }
+@media (max-width: 960px) { .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); } }

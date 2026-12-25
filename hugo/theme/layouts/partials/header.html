@@ -1,0 +1,13 @@
+{{- $page := . -}}
+<header class="site-header">
+  <div class="wrap nav-inner">
+    <a class="logo" href="{{ "/" | relURL }}">{{ partial "logo.html" . }}<span class="wordmark">{{ site.Title }}</span></a>
+    <nav class="nav-tabs" aria-label="Hauptziele">
+      {{- range site.Menus.main }}
+      {{- $active := cond (eq .URL "/") $page.IsHome (and (not $page.IsHome) (hasPrefix $page.RelPermalink .URL)) }}
+      <a class="nav-tab" href="{{ .URL }}"{{ if $active }} aria-current="page"{{ end }}>{{ .Name }}</a>
+      {{- end }}
+    </nav>
+    <div class="nav-actions">{{ partial "theme-toggle.html" . }}</div>
+  </div>
+</header>

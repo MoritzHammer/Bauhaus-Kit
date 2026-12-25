@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="{{ site.LanguageCode | default "de" }}">
+<head>
+{{- partial "head.html" . }}
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  {{ partial "header.html" . }}
+  <main id="main" class="main-shell" tabindex="-1">
+    <div class="wrap">
+      {{- block "main" . }}{{ end }}
+    </div>
+  </main>
+  {{ partial "footer.html" . }}
+  {{ partial "bottom-nav.html" . }}
+</body>
+</html>

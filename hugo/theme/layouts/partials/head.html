@@ -1,0 +1,19 @@
+{{- $v := readFile "static/kit/VERSION" | default "0" | chomp }}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ site.Params.themeColor | default "#F5F2EC" }}">
+  {{- $desc := .Description | default site.Params.description }}
+  {{- with $desc }}<meta name="description" content="{{ . }}">{{ end }}
+  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+  <link rel="canonical" href="{{ .Permalink }}">
+  <script src="/kit/js/theme-boot.js?v={{ $v }}"></script>
+  <link rel="stylesheet" href="/kit/css/tokens.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/base.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/components.css?v={{ $v }}">
+  <link rel="stylesheet" href="/kit/css/shell.css?v={{ $v }}">
+  {{- $css := resources.Get "css/bauhaus-site.css" | resources.Fingerprint }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}">
+  {{- range site.Params.extraCSS }}<link rel="stylesheet" href="{{ . | relURL }}">{{ end }}
+  {{- with site.Params.icon }}<link rel="icon" href="{{ . | relURL }}" type="image/svg+xml">{{ end }}
+  {{- $js := resources.Get "js/bauhaus-site.js" | resources.ExecuteAsTemplate "js/bauhaus-site.js" (dict "version" $v) | resources.Fingerprint }}
+  <script type="module" src="{{ $js.RelPermalink }}"></script>
