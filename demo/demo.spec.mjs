@@ -115,6 +115,18 @@ test('Reader: blättern, Schrift einstellen, Darstellung wechseln, verlassen', a
   expect(await page.evaluate(() => window.csp.filter((v) => !v.startsWith('script-src')))).toEqual([]);
 });
 
+test('render: maskiert Werte, behält false in aria-Attributen und setzt data-vars als CSS-Variablen', async ({ page }) => {
+  await page.goto('/');
+  const got = await page.evaluate(async () => {
+    const { html, render } = await import('/kit/js/dom.js');
+    const el = render(document.createElement('div'), html`<b aria-pressed="${false}" title="${'"><i>'}" data-vars="--value:${40}%;--tone:var(--red)">${false}${null}${'<i>'}</b>`);
+    const b = el.firstElementChild;
+    return [b.getAttribute('aria-pressed'), b.title, b.textContent, b.style.getPropertyValue('--value'), b.style.getPropertyValue('--tone'), b.hasAttribute('data-vars')];
+  });
+  expect(got).toEqual(['false', '"><i>', '<i>', '40%', 'var(--red)', false]);
+  expect(await page.evaluate(() => window.csp.filter((v) => !v.startsWith('script-src')))).toEqual([]);
+});
+
 const views = ['#/', '#/darstellung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
