@@ -78,3 +78,14 @@ test('Altlasten in kit.baseline.json blockieren nicht, neue Verstöße schon', a
   writeFileSync(join(css, 'alt.css'), '.a { padding: 13px; }\n.b { padding: 13px; }\n');
   assert.equal(checkSite(site).length, 1);
 });
+
+test('Hugo-Seite ohne Menü baut', async () => {
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  if (spawnSync('hugo', ['version']).status !== 0) return; // ohne Hugo übersprungen, die CI hat es
+  const site = mkdtempSync(join(tmpdir(), 'hugo-'));
+  mkdirSync(join(site, 'content'));
+  writeFileSync(join(site, 'hugo.toml'), 'baseURL = "/"\ntitle = "x"\ntheme = "bauhaus-kit"\n');
+  writeFileSync(join(site, 'content/_index.md'), '---\ntitle: x\n---\nhi\n');
+  syncHugo(site);
+  execFileSync('hugo', ['--quiet'], { cwd: site });
+});
