@@ -33,14 +33,18 @@ test('Zeilenregeln', () => {
   assert.equal(checkLines('js', '\n'.repeat(601)).length, 1);
 });
 
-test('Farbpaare der Tokens erreichen 4,5:1 in Tag und Nacht', () => {
+test('Farbpaare der Tokens erreichen 4,5:1 in Tag, Nacht und Bunt', () => {
   const text = readFileSync(new URL('../web/css/tokens.css', import.meta.url), 'utf8');
   const vars = (re) => Object.fromEntries([...text.match(re)[1].matchAll(/(--[\w-]+):\s*(#[0-9A-F]{6})/gi)].map((m) => [m[1], m[2]]));
   const day = vars(/\n:root \{([\s\S]*?)\n\}/);
   const night = { ...day, ...vars(/\n:root\.is-night \{([\s\S]*?)\n\}/) };
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const [mode, t] of [['Tag', day], ['Nacht', night]]) {
+  const buntCss = readFileSync(new URL('../web/css/bunt.css', import.meta.url), 'utf8');
+  const hex = (block) => Object.fromEntries([...buntCss.match(block)[1].matchAll(/(--[\w-]+):\s*(#[0-9A-F]{6})/gi)].map((m) => [m[1], m[2]]));
+  const buntDay = { ...day, ...hex(/\n:root\.is-bunt \{([\s\S]*?)\n\}/) };
+  const buntNight = { ...night, ...hex(/\n:root\.is-bunt\.is-night \{([\s\S]*?)\n\}/) };
+  for (const [mode, t] of [['Tag', day], ['Nacht', night], ['Bunt am Tag', buntDay], ['Bunt bei Nacht', buntNight]]) {
     const pairs = ['--ink', '--ink-2', '--muted', '--red', '--yellow-deep'].flatMap((fg) => ['--paper', '--surface'].map((bg) => [fg, bg]));
     pairs.push(['--on-color', '--red'], ['--on-color', '--blue'], ['--on-color', '--green'], ['--on-yellow', '--yellow'], ['--paper', '--ink']);
     for (const [fg, bg] of pairs) assert.ok(ratio(t[fg], t[bg]) >= 4.5, `${mode}: ${fg} auf ${bg} hat ${ratio(t[fg], t[bg]).toFixed(2)}`);

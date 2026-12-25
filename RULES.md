@@ -14,7 +14,7 @@ Verbindlich für jede App mit diesem Kit. Das Warum und die Seitenmuster stehen 
 | Radius | `--radius-sm` 2 px (Karten, Badges), `--radius-md` 4 px (Knöpfe, Felder, Panels) |
 | Tippfläche | mindestens 44 x 44 px (`--tap`) |
 | Dialog | 480, 820 oder 1120 px breit, ab 640 px abwärts Blatt von unten |
-| Ebenen | 0 bis 4 innerhalb einer Karte, sonst `--z-sticky` 20, `--z-header` 90, `--z-nav` 100, `--z-sheet` 125, `--z-dialog` 200, `--z-toast` 300 |
+| Ebenen | 0 bis 4 innerhalb einer Karte, sonst `--z-sticky` 20, `--z-sidebar` 60, `--z-header` 90, `--z-nav` 100, `--z-sheet` 125, `--z-dialog` 200, `--z-toast` 300 |
 | Bild einer Karte | 2:3 mit `.poster` |
 
 | Farbe | Bedeutung |
@@ -35,8 +35,11 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 5. Untere Leiste mit drei bis fünf festen Zielen, die überall gleich heißen.
 6. Rückgängig statt Rückfrage. `confirmDialog` nur, wenn es kein Zurück gibt, und der Knopf nennt die Aktion.
 7. Großbuchstaben nur in Titeln. Texte deutsch, in Du-Form, ohne Gedankenstriche (Zeichen **geprüft**).
-8. Kein Glas, Farbverlauf oder Schatten im Inhalt (Glas und Verlauf **geprüft**), keine Karte in einer Karte.
-9. Icons fremder Dienste sind die echten, nicht nachgezeichnet.
+8. Kein Glas, Farbverlauf oder Schatten im Inhalt (Glas und Verlauf **geprüft**), keine Karte in einer Karte. Verläufe und Muster gibt es nur hinter der ganzen Seite, aus `backgrounds.css` und `bunt.css`.
+9. Die Seitenleiste gibt es nur ab 961 px. Alles darin ist am Handy über die Hauptziele erreichbar.
+10. Bunt ändert nur Farben, nie Anordnung oder Größe. Eigene Bausteine nehmen dafür `--bunt-surface-*`, `--bunt-paper-*` und `--bunt-border-*`.
+11. Fremdes HTML wie Buchkapitel läuft nur im Rahmen aus `reader.js`, nie direkt in der Seite.
+12. Icons fremder Dienste sind die echten, nicht nachgezeichnet.
 
 ## 3. Regeln aus den größten Problemen der Bibliothek
 

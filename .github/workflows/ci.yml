@@ -14,6 +14,9 @@ jobs:
       - run: node --test tools/check.test.mjs
       - run: cargo test --locked --features testing
         working-directory: rust
+      # Bausteine im Browser, mit derselben CSP wie in den Apps.
+      - run: npm ci && npx playwright install --with-deps chromium && npm test
+        working-directory: demo
       # Eine frische App aus der Vorlage muss alle Regeln und Tests bestehen.
       - run: node tools/new-app.mjs /tmp/probe probe "Probe" && cd /tmp/probe && node kit/check.mjs && cargo test
       - run: npm ci && npx playwright install --with-deps chromium && npm test

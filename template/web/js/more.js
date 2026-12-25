@@ -1,4 +1,5 @@
-import { html, render } from '/kit/js/dom.js';
+import { renderBackgroundPicker } from '/kit/js/backgrounds.js';
+import { $, html, render } from '/kit/js/dom.js';
 import { syncThemeButtons } from '/kit/js/theme.js';
 
 export function moreView({ root }) {
@@ -10,7 +11,11 @@ export function moreView({ root }) {
         <button type="button" data-theme="day">Tag</button>
         <button type="button" data-theme="night">Nacht</button>
         <button type="button" data-theme="system">System</button>
+        <button type="button" data-theme="bunt">Bunt</button>
       </div>
+      <h3 class="meta-label">Hintergrund</h3>
+      <div data-background></div>
     </section>`);
   syncThemeButtons();
+  renderBackgroundPicker($('[data-background]', root));
 }
