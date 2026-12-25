@@ -1,0 +1,2 @@
+{{- /* {{< button href="/info/" kind="accent" >}}Text{{< /button >}}; kind: accent, primary oder leer */ -}}
+<a class="btn{{ with .Get "kind" }} btn--{{ . }}{{ end }}" href="{{ .Get "href" }}">{{ .Inner | markdownify }}</a>

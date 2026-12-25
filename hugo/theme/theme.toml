@@ -1,0 +1,4 @@
+name = "Bauhaus-Kit"
+license = "MIT"
+description = "Hugo-Theme im Stil der Bibliothek: Tokens, Schriften, Kopfzeile, untere Leiste und Tag/Nacht aus dem Kit."
+min_version = "0.120.0"

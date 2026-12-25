@@ -1,0 +1,65 @@
+baseURL = "http://localhost:1313/"
+defaultContentLanguage = "de"
+defaultContentLanguageInSubdir = false
+title = "Beispiel"
+theme = "bauhaus-kit"
+disableKinds = ["taxonomy", "term", "RSS"]
+
+[params]
+description = "Eine statische Seite im Stil der Bibliothek."
+footer = "Gebaut mit dem Bauhaus-Kit."
+ogLocale = "de_DE"
+
+[languages.de]
+languageName = "DE"
+languageCode = "de-DE"
+weight = 1
+[languages.de.menus]
+[[languages.de.menus.main]]
+name = "Start"
+url = "/"
+weight = 1
+[languages.de.menus.main.params]
+icon = "home"
+[[languages.de.menus.main]]
+name = "Dienste"
+url = "#dienste"
+weight = 2
+[languages.de.menus.main.params]
+icon = "list"
+section = "dienste"
+[[languages.de.menus.main]]
+name = "Info"
+url = "/info/"
+weight = 3
+[languages.de.menus.main.params]
+icon = "info"
+[[languages.de.menus.profile]]
+name = "GitHub"
+url = "https://github.com/"
+weight = 1
+
+[languages.en]
+languageName = "EN"
+languageCode = "en-US"
+weight = 2
+[languages.en.menus]
+[[languages.en.menus.main]]
+name = "Home"
+url = "/en/"
+weight = 1
+[languages.en.menus.main.params]
+icon = "home"
+[[languages.en.menus.main]]
+name = "Services"
+url = "#dienste"
+weight = 2
+[languages.en.menus.main.params]
+icon = "list"
+section = "dienste"
+[[languages.en.menus.main]]
+name = "About"
+url = "/en/info/"
+weight = 3
+[languages.en.menus.main.params]
+icon = "info"

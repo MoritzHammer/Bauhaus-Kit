@@ -1,0 +1,19 @@
+{{ define "main" }}
+<div class="stack stack--loose">
+  <header class="page-head">
+    <div class="stack stack--tight">
+      <h1 class="section-title">{{ .Title }}</h1>
+      {{- with .Description }}<p class="serif-heading">{{ . }}</p>{{ end }}
+    </div>
+  </header>
+  {{- with .Content }}<div class="prose">{{ . }}</div>{{ end }}
+  <div class="list">
+    {{- range .Pages }}
+    <a class="list-row" href="{{ .RelPermalink }}">
+      <span class="grow"><span class="list-row-title">{{ .Title }}</span>{{ with .Description }}<span class="hint link-hint">{{ . }}</span>{{ end }}</span>
+      {{- if not .Date.IsZero }}<span class="meta-label">{{ .Date.Format "02.01.2006" }}</span>{{ end }}
+    </a>
+    {{- end }}
+  </div>
+</div>
+{{ end }}

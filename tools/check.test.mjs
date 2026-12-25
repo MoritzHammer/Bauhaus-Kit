@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { checkCss, checkLines } from './check.mjs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkCss, checkLines, checkSite } from './check.mjs';
+import { syncHugo } from './sync-hugo.mjs';
 
 const css = (s) => checkCss(s).length;
 
@@ -45,4 +49,16 @@ test('Farbpaare der Tokens erreichen 4,5:1 in Tag und Nacht', () => {
     pairs.push(['--on-color', '--red'], ['--on-color', '--blue'], ['--on-color', '--green'], ['--on-yellow', '--yellow'], ['--paper', '--ink']);
     for (const [fg, bg] of pairs) assert.ok(ratio(t[fg], t[bg]) >= 4.5, `${mode}: ${fg} auf ${bg} hat ${ratio(t[fg], t[bg]).toFixed(2)}`);
   }
+});
+
+test('Hugo-Seite: einspielen, prüfen, Änderung an der Kopie erkennen', () => {
+  const site = mkdtempSync(join(tmpdir(), 'hugo-'));
+  cpSync(new URL('../hugo/example', import.meta.url), site, { recursive: true });
+  syncHugo(site);
+  assert.deepEqual(checkSite(site), []);
+  writeFileSync(join(site, 'static/kit/css/base.css'), 'a { color: red; }\n');
+  assert.equal(checkSite(site).length, 1);
+  assert.throws(() => syncHugo(site));
+  syncHugo(site, { force: true });
+  assert.deepEqual(checkSite(site), []);
 });

@@ -1,0 +1,7 @@
+{{- /* Aufruf: partial "app-grid.html" (slice (dict "name" "Habits" "url" "https://…" "icon" "/icons/public/habits")).
+       Icons: <icon>-light.svg und <icon>-dark.svg, je nach Tag oder Nacht sichtbar. Optional "title". */ -}}
+<ul class="app-grid">
+  {{- range . }}
+  <li><a class="app" href="{{ .url }}"{{ with .title }} title="{{ . }}"{{ end }}><span class="app-icon"><img class="icon-light" src="{{ .icon }}-light.svg" alt="" width="72" height="72" loading="lazy"><img class="icon-dark" src="{{ .icon }}-dark.svg" alt="" width="72" height="72" loading="lazy"></span><span class="app-name">{{ .name }}</span></a></li>
+  {{- end }}
+</ul>
