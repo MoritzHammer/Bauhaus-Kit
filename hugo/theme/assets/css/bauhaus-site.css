@@ -59,3 +59,9 @@
 .app:active .app-icon { transform: scale(0.96); }
 @media (hover: hover) and (pointer: fine) { .app:hover .app-icon { border-color: var(--ink); } .app:hover .app-name { color: var(--ink); } }
 .page-head--center { justify-content: center; text-align: center; }
+
+/* Lesefortschritt */
+.scroll-progress { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-toast); height: 3px; background: var(--red); transform: scaleX(var(--p, 0)); transform-origin: left; pointer-events: none; }
+.scroll-pct { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-sticky); padding: 2px var(--space-2); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); pointer-events: none; }
+@media (max-width: 960px) { .scroll-pct { bottom: calc(82px + env(safe-area-inset-bottom)); } }
+@media print { .scroll-progress, .scroll-pct { display: none; } }
