@@ -33,3 +33,28 @@ if (targets.length) {
   addEventListener('resize', queue);
   update();
 }
+
+// Lesefortschritt (params.scrollProgress): schmaler roter Balken oben und der Anteil in Prozent unten rechts.
+if (document.querySelector('meta[name="bauhaus:scroll-progress"]')) {
+  const bar = document.createElement('div');
+  bar.className = 'scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  const pct = document.createElement('div');
+  pct.className = 'scroll-pct';
+  pct.setAttribute('aria-hidden', 'true');
+  pct.hidden = true;
+  document.body.append(bar, pct);
+  let pending = false;
+  const paint = () => {
+    pending = false;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    bar.style.setProperty('--p', String(p));
+    pct.textContent = `${Math.round(p * 100)} %`;
+    pct.hidden = window.scrollY < 8 || max <= 0;
+  };
+  const queue = () => { if (!pending) { pending = true; requestAnimationFrame(paint); } };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  paint();
+}
