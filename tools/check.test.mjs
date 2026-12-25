@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkCss, checkLines, checkSite } from './check.mjs';
@@ -61,4 +61,20 @@ test('Hugo-Seite: einspielen, prüfen, Änderung an der Kopie erkennen', () => {
   assert.throws(() => syncHugo(site));
   syncHugo(site, { force: true });
   assert.deepEqual(checkSite(site), []);
+});
+
+test('Altlasten in kit.baseline.json blockieren nicht, neue Verstöße schon', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const site = mkdtempSync(join(tmpdir(), 'hugo-'));
+  cpSync(new URL('../hugo/example', import.meta.url), site, { recursive: true });
+  syncHugo(site);
+  const css = join(site, 'assets/css');
+  mkdirSync(css, { recursive: true });
+  writeFileSync(join(css, 'alt.css'), '.a { padding: 13px; }\n');
+  const check = join(site, 'themes/bauhaus-kit/check.mjs');
+  assert.equal(checkSite(site).length, 1);
+  execFileSync('node', [check, site, '--write-baseline']);
+  assert.deepEqual(checkSite(site), []);
+  writeFileSync(join(css, 'alt.css'), '.a { padding: 13px; }\n.b { padding: 13px; }\n');
+  assert.equal(checkSite(site).length, 1);
 });
