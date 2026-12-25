@@ -1,6 +1,6 @@
 {{ define "main" }}
 <div class="stack stack--loose">
-  <header class="hero stack">
+  <header class="home-hero stack">
     <h1 class="section-title">{{ .Title | default site.Title }}</h1>
     {{- with .Description | default site.Params.description }}<p class="serif-heading">{{ . }}</p>{{ end }}
     <span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>

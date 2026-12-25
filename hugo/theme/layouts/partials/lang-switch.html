@@ -7,7 +7,7 @@
   {{- $url := "" }}
   {{- range first 1 (where site.Home.AllTranslations "Language.Lang" $lang) }}{{ $url = .RelPermalink }}{{ end }}
   {{- range first 1 (where $page.AllTranslations "Language.Lang" $lang) }}{{ $url = .RelPermalink }}{{ end }}
-  <a href="{{ $url }}" hreflang="{{ $lang }}" lang="{{ $lang }}"{{ if eq $lang site.Language.Lang }} aria-current="page"{{ end }}>{{ .LanguageName | default (upper $lang) }}</a>
+  <a href="{{ $url }}" data-lang-link="{{ $lang }}" hreflang="{{ $lang }}" lang="{{ $lang }}"{{ if eq $lang site.Language.Lang }} aria-current="page"{{ end }}>{{ .LanguageName | default (upper $lang) }}</a>
   {{- end }}
 </div>
 {{- end }}

@@ -2,7 +2,7 @@
 // Prüft eine App gegen die festen Werte und Regeln des Kits. Aufruf im App-Ordner: node kit/check.mjs
 // Ausnahme für eine Zeile: Kommentar „kit-ok: Grund“ in derselben Zeile.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const MAX_LINES = 600;
@@ -114,17 +114,28 @@ export function checkLock(app, dirs = ['kit', 'web/kit']) {
 export const HUGO_DIRS = ['themes/bauhaus-kit', 'static/kit'];
 
 /** Hugo-Seite: eigene Dateien in assets, static, layouts und content (Shortcodes) prüfen, die Kopien des Kits nur über die Sperrdatei. */
-export function checkSite(site) {
+export function checkSite(site, opts) {
   const own = ['assets', 'static', 'layouts'].flatMap((d) => walk(join(site, d))).filter((p) => !relative(site, p).startsWith(join('static', 'kit') + sep));
-  return checkFiles(site, checkLock(site, HUGO_DIRS), own);
+  return checkFiles(site, checkLock(site, HUGO_DIRS), own, opts);
 }
 
-export function checkApp(app) {
+export function checkApp(app, opts) {
   const files = [...walk(join(app, 'web')), ...walk(join(app, 'src'))].filter((p) => !relative(app, p).startsWith(join('web', 'kit') + sep));
-  return checkFiles(app, checkLock(app), files);
+  return checkFiles(app, checkLock(app), files, opts);
 }
 
-function checkFiles(app, problems, files) {
+/** Altlasten: kit.baseline.json listet bekannte Verstöße (Datei, Meldung, Zeilentext). Nur neue Verstöße blockieren. */
+const baselineKey = (file, msg, text) => `${file}|${msg}|${text.trim()}`;
+
+function loadBaseline(app) {
+  const p = join(app, 'kit.baseline.json');
+  const counts = new Map();
+  if (existsSync(p)) for (const k of JSON.parse(readFileSync(p, 'utf8'))) counts.set(k, (counts.get(k) || 0) + 1);
+  return counts;
+}
+
+function checkFiles(app, problems, files, { collect } = {}) {
+  const baseline = collect ? new Map() : loadBaseline(app);
   for (const file of files) {
     const ext = file.split('.').pop();
     if (!['css', 'js', 'html', 'rs'].includes(ext)) continue;
@@ -132,7 +143,12 @@ function checkFiles(app, problems, files) {
     const lines = text.split('\n');
     const found = [...(ext === 'css' ? checkCss(text) : []), ...checkLines(ext, text)];
     for (const { line, msg } of found.sort((a, b) => a.line - b.line)) {
-      if (!/kit-ok:\s*\S/.test(lines[line - 1])) problems.push(`${relative(app, file)}:${line}  ${msg}`);
+      if (/kit-ok:\s*\S/.test(lines[line - 1])) continue;
+      const rel = relative(app, file).split(sep).join('/');
+      const key = baselineKey(rel, msg, lines[line - 1]);
+      if (collect) { collect.push(key); continue; }
+      if (baseline.get(key) > 0) { baseline.set(key, baseline.get(key) - 1); continue; }
+      problems.push(`${rel}:${line}  ${msg}`);
     }
   }
   return problems;
@@ -140,7 +156,15 @@ function checkFiles(app, problems, files) {
 
 if (process.argv[1]?.endsWith('check.mjs')) {
   const dir = process.argv[2] || '.';
-  const problems = existsSync(join(dir, 'themes/bauhaus-kit')) ? checkSite(dir) : checkApp(dir);
+  const check = existsSync(join(dir, 'themes/bauhaus-kit')) ? checkSite : checkApp;
+  if (process.argv.includes('--write-baseline')) {
+    const keys = [];
+    check(dir, { collect: keys });
+    writeFileSync(join(dir, 'kit.baseline.json'), `${JSON.stringify(keys.sort(), null, 2)}\n`);
+    console.log(`${keys.length} bekannte Verstöße in kit.baseline.json. Neue Verstöße blockieren weiter, Altlasten bitte nach und nach abbauen.`);
+    process.exit(0);
+  }
+  const problems = check(dir);
   for (const p of problems) console.log(p);
   console.log(problems.length ? `\n${problems.length} Verstöße gegen das Kit.` : 'Kit-Prüfung bestanden.');
   process.exit(problems.length ? 1 : 0);

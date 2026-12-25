@@ -59,5 +59,6 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 ## 4. Ausnahmen und Änderungen
 
 - Ausnahme in einer Zeile: Kommentar `kit-ok: Grund` in derselben Zeile. Ohne Grund gilt sie nicht.
+- Altlasten einer umgestellten Seite: `node kit/check.mjs --write-baseline` schreibt `kit.baseline.json` (Hugo-Seiten: `node themes/bauhaus-kit/check.mjs . --write-baseline`). Bekannte Verstöße blockieren dann nicht mehr, neue schon. Abbauen und die Datei neu schreiben.
 - `kit/` und `web/kit/` nie in der App ändern. **Geprüft** über `kit.lock.json`.
 - Neues kommt erst ins Kit, wenn eine zweite App es braucht.
