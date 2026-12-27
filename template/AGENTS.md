@@ -1,6 +1,6 @@
 # AGENTS.md: Kit-Vorlage
 
-Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte und die Regeln.
+Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte, die Navigation, die Einstellungen und die Regeln. Vor Änderungen an Aufbau, Anmeldung, Daten oder Auslieferung zusätzlich `kit/ARCHITEKTUR.md`.
 
 ## Aufbau
 

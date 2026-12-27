@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Bunt liegt über Tag und Nacht, bleibt nach dem Neuladen und endet mit Tag', async ({ page }) => {
-  await page.goto('/#/darstellung');
+  await page.goto('/#/settings/darstellung');
   const main = page.locator('#main');
   await main.getByRole('button', { name: 'Nacht' }).click();
   await main.getByRole('button', { name: 'Bunt' }).click();
@@ -27,7 +27,7 @@ test('Bunt liegt über Tag und Nacht, bleibt nach dem Neuladen und endet mit Tag
 });
 
 test('Hintergrund: Muster wirkt sofort, folgt der Darstellung und bleibt nach dem Neuladen', async ({ page }) => {
-  await page.goto('/#/darstellung');
+  await page.goto('/#/settings/darstellung');
   await page.getByRole('button', { name: 'Alle 24 anzeigen' }).click();
   await page.getByRole('button', { name: 'Katzen' }).click();
   const day = await layer(page);
@@ -74,7 +74,7 @@ test('Unbrauchbare gespeicherte Werte stören nicht', async ({ page }) => {
 
 test('Seitenleiste: Schalter, Seite und Platz für den Inhalt', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/#/darstellung');
+  await page.goto('/#/settings/darstellung');
   const bar = page.locator('.app-sidebar');
   const overlap = async () => {
     const [a, b] = [await bar.boundingBox(), await page.locator('#main').boundingBox()];
@@ -128,6 +128,131 @@ test('Reader: blättern, Schrift einstellen, Darstellung wechseln, verlassen', a
   expect(await page.evaluate(() => window.csp.filter((v) => !v.startsWith('script-src')))).toEqual([]);
 });
 
+const phone = { width: 390, height: 844 };
+const desktop = { width: 1280, height: 800 };
+const current = (page, nav) => page.locator(`${nav} [aria-current="page"]`);
+
+test('Einstellungen am Handy: Liste oder Unterseite, Zurück führt zur Liste', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/#/mehr');
+  await page.locator('#main').getByRole('link', { name: 'Einstellungen' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen');
+  const list = page.getByRole('navigation', { name: 'Einstellungen' });
+  expect(await list.locator('.list-row-title').allTextContents()).toEqual(['Konto', 'Darstellung', 'Werkzeuge', 'Hilfe', 'Verwaltung']);
+  await expect(list).toContainText('Version 1.2.3');
+  await expect(current(page, '.settings-nav')).toHaveCount(0);
+  await list.getByRole('link', { name: 'Hilfe' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hilfe');
+  await expect(page).toHaveTitle('Hilfe · Bauhaus-Kit');
+  await expect(list).toBeHidden();
+  await expect(current(page, '.bottom-nav')).toContainText('Mehr');
+  await page.locator('.settings-back').click();
+  await expect(list).toBeVisible();
+});
+
+test('Einstellungen am Desktop: Liste neben der Seite, erreichbar über den Namen', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Erika Beispiel' }).click();
+  await expect(page).toHaveURL(/#\/settings\/konto$/);
+  await page.goto('/#/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Konto');
+  await expect(current(page, '.settings-nav')).toContainText('Konto');
+  await expect(page.locator('.settings-back')).toBeHidden();
+  await expect(page.locator('#sec-abmelden').getByRole('link', { name: 'Abmelden' })).toHaveAttribute('href', /logout\?rd=/);
+  // Schmaler gezogen bleibt nur die Liste.
+  await page.setViewportSize(phone);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen');
+});
+
+test('Einstellungen: Wert in der Liste folgt sofort, Seitenleiste nur am Desktop', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/#/settings/darstellung');
+  const value = page.locator('[data-value="darstellung"]');
+  await expect(value).toHaveText('System');
+  await page.locator('#main').getByRole('button', { name: 'Nacht' }).click();
+  await expect(value).toHaveText('Nacht');
+  await page.getByRole('button', { name: 'Seitenleiste ausblenden' }).click();
+  await expect(page.getByLabel('Eingeblendet')).not.toBeChecked();
+  await page.setViewportSize(phone);
+  await expect(page.locator('#sec-seitenleiste')).toBeHidden();
+});
+
+test('Werkzeuge laden erst beim Öffnen, ?sec= klappt eins auf', async ({ page }) => {
+  await page.goto('/#/settings/werkzeuge?sec=sec-papierkorb');
+  await expect(page.getByText('Der Papierkorb ist leer.')).toBeVisible();
+  await expect(page.getByText('Alles aufgeräumt.')).toHaveCount(0);
+  await page.getByText('Namen aufräumen').click();
+  await expect(page.getByText('Alles aufgeräumt.')).toBeVisible();
+});
+
+test('Schalter springt bei einem Fehler zurück', async ({ page }) => {
+  await page.goto('/#/settings/konto');
+  await page.getByText('Profil öffentlich').click();
+  await expect(page.getByText('Gespeichert.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Profil öffentlich')).toBeChecked();
+  await page.getByText('Schalter mit Fehler').click();
+  await expect(page.getByText('Nicht gespeichert.')).toBeVisible();
+  await expect(page.getByLabel('Schalter mit Fehler')).not.toBeChecked();
+});
+
+test('Verwaltung sieht nur der Admin', async ({ page }) => {
+  await page.route('**/api/me', (r) => r.fulfill({ json: { username: 'max', display_name: null, auth_mode: 'authelia', is_admin: false, version: '1.2.3' } }));
+  await page.goto('/#/settings/verwaltung');
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.locator('.settings-row').first()).toBeVisible();
+  await expect(page.locator('.settings-nav').getByText('Verwaltung')).toHaveCount(0);
+  await page.goto('/#/settings/gibt-es-nicht');
+  await expect(page).toHaveURL(/#\/settings$/);
+});
+
+test('Einstellungen ohne Pflichtseite starten nicht', async ({ page }) => {
+  await page.goto('/');
+  const message = await page.evaluate(() => import('/kit/js/settings.js').then((m) => {
+    const some = { blocks: [{}] };
+    try { m.settingsRoutes({ konto: some, darstellung: some, verwaltung: some }); return ''; } catch (err) { return err.message; }
+  }));
+  expect(message).toContain('„Hilfe“');
+});
+
+test('Mehr: Konto oben, Gruppen der App, Abmelden zuletzt, Aktionen und Unterseiten', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/#/mehr');
+  const rows = page.locator('#main .list-row');
+  await expect(rows.first()).toContainText('Erika Beispiel');
+  await expect(rows.last()).toHaveText('Abmelden');
+  await page.getByRole('button', { name: 'Vorschläge' }).click();
+  await expect(page.getByText('Vorschläge geöffnet.')).toBeVisible();
+  await expect(page.locator('.bottom-nav .nav-dot')).toBeVisible();
+  // Ziel ohne eigenen Platz in der unteren Leiste: „Mehr“ bleibt markiert.
+  await page.locator('#main').getByRole('link', { name: 'Statistik' }).click();
+  await expect(current(page, '.bottom-nav')).toContainText('Mehr');
+  // Ohne Server bleiben Darstellung und Einstellungen da.
+  await page.route('**/api/me', (r) => r.abort());
+  await page.goto('/?neu#/mehr');
+  await expect(rows).toHaveCount(4);
+});
+
+test('Inhalts-Tabs: Adresse, Pfeiltasten und Neuladen', async ({ page }) => {
+  await page.goto('/#/werk');
+  await page.getByRole('tab', { name: 'Verlauf' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Notizen' })).toBeFocused();
+  await expect(page).toHaveURL(/\?teil=notizen$/);
+  await page.reload();
+  await expect(page.getByRole('tabpanel')).toHaveText('Inhalt von Notizen.');
+});
+
+test('Abmelden: Adresse aus LOGOUT_URL, Domain oder eigenem Host', async ({ page }) => {
+  await page.goto('/');
+  const got = await page.evaluate(async () => {
+    const { logoutUrl } = await import('/kit/js/account.js');
+    const at = (host) => ({ protocol: 'https:', hostname: host, origin: `https://${host}` });
+    return [logoutUrl({ logout_url: 'https://login.example/aus?x=1' }, at('a.example.org')), logoutUrl({}, at('filme.example.org')), logoutUrl({}, at('192.168.1.5'))];
+  });
+  expect(got).toEqual(['https://login.example/aus?x=1&rd=https%3A%2F%2Fa.example.org%2F', 'https://auth.example.org/logout?rd=https%3A%2F%2Ffilme.example.org%2F', '/authelia/logout?rd=https%3A%2F%2F192.168.1.5%2F']);
+});
+
 test('render: maskiert Werte, behält false in aria-Attributen und setzt data-vars als CSS-Variablen', async ({ page }) => {
   await page.goto('/');
   const got = await page.evaluate(async () => {
@@ -140,7 +265,7 @@ test('render: maskiert Werte, behält false in aria-Attributen und setzt data-va
   expect(await page.evaluate(() => window.csp.filter((v) => !v.startsWith('script-src')))).toEqual([]);
 });
 
-const views = ['#/', '#/darstellung'];
+const views = ['#/', '#/werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
   designTests(test, expect, views, { prepare: (page) => page.addInitScript(() => localStorage.setItem('mh_bunt', '1')) });

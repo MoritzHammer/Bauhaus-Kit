@@ -9,6 +9,10 @@ services:
       TZ: Europe/Berlin
       AUTH_MODE: authelia
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:?IP des Reverse Proxys in .env setzen}
+      # Sieht in den Einstellungen die Verwaltung. Leer: niemand.
+      ADMIN_USER: ${ADMIN_USER:-}
+      # Nur nötig, wenn Authelia nicht unter auth.<Domain> liegt.
+      LOGOUT_URL: ${LOGOUT_URL:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

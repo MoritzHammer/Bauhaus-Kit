@@ -1,6 +1,6 @@
 # RULES.md: feste Werte und Regeln
 
-Verbindlich für jede App mit diesem Kit. Das Warum und die Seitenmuster stehen in `docs/DESIGN.md` im Kit-Repo. Bei Widerspruch gilt diese Datei.
+Verbindlich für jede App mit diesem Kit. Entscheidungen zu Aufbau und Sicherheit stehen in `ARCHITEKTUR.md` daneben (im Kit-Repo unter `docs/`), das Warum und die Seitenmuster in `docs/DESIGN.md` im Kit-Repo. Bei Widerspruch gilt diese Datei.
 
 **Geprüft** heißt: `kit/check.mjs`, der Server oder die Browser-Tests lehnen Verstöße ab. Alles andere prüfst du selbst.
 
@@ -32,7 +32,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 2. Höchstens ein gefüllter Hauptknopf und 25 Bedienelemente im ersten Blick. **Geprüft.**
 3. Genau eine `h1` je Ansicht, kein seitliches Scrollen ab 320 px, Kontrast 4,5:1 in Tag und Nacht. **Geprüft.**
 4. Inhalt vor Eingabe: Keine Seite beginnt mit einem Formular.
-5. Untere Leiste mit drei bis fünf festen Zielen, die überall gleich heißen.
+5. Navigation nach Abschnitt 3, Einstellungen nach Abschnitt 4.
 6. Rückgängig statt Rückfrage. `confirmDialog` nur, wenn es kein Zurück gibt, und der Knopf nennt die Aktion.
 7. Großbuchstaben nur in Titeln. Texte deutsch, in Du-Form, ohne Gedankenstriche (Zeichen **geprüft**).
 8. Kein Glas, Farbverlauf oder Schatten im Inhalt (Glas und Verlauf **geprüft**), keine Karte in einer Karte. Verläufe und Muster gibt es nur hinter der ganzen Seite, aus `backgrounds.css` und `bunt.css`.
@@ -41,7 +41,102 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 11. Fremdes HTML wie Buchkapitel läuft nur im Rahmen aus `reader.js`, nie direkt in der Seite.
 12. Icons fremder Dienste sind die echten, nicht nachgezeichnet.
 
-## 3. Regeln aus den größten Problemen der Bibliothek
+## 3. Navigation und Menüs
+
+### Hierarchie
+
+Fünf Ebenen. Jede hat genau ein Bedienelement, und keine Ebene wird übersprungen.
+
+| Ebene | Frage | Element | Adresse |
+| --- | --- | --- | --- |
+| 1 Hauptziel | Wo in der App bin ich? | `.nav-tab` oben, `.bottom-nav` am Handy | `#/ziel` |
+| 2 Unterseite | Welches Objekt, welche Einstellung? | Zeile oder Karte, zurück mit „← Zielname“ | `#/ziel/id` |
+| 3 Teil | Welcher Teil dieses Objekts? | Inhalts-Tabs aus `tabs.js`, drei bis fünf | `?teil=` |
+| 4 Ansicht | Wie filtere oder ordne ich diese Liste? | `.seg-group` | bei Bedarf |
+| 5 Aufgabe | Was tue ich gerade? | Dialog aus `ui.js`, nie zum Navigieren | keine |
+
+- Teile stehen vom Häufigsten zum Seltensten. Der letzte heißt „Verwaltung“ und enthält Seltenes und Löschen.
+- Mehr als fünf Teile oder sehr ungleich wichtige: keine Tabs, sondern eine Zeilenliste mit Unterseiten oder aufklappbare Blöcke (`.fold`).
+- Nie zwei Tab-Leisten derselben Art übereinander.
+
+### Untere Leiste am Handy
+
+Drei bis fünf feste Ziele, bei großen Apps genau diese fünf. Höchstens fünf und „Mehr“ zuletzt sind **geprüft**.
+
+| Platz | Ziel | Bibliothek | Filme |
+| --- | --- | --- | --- |
+| 1 | Übersicht: was ist gerade dran | Übersicht | Übersicht |
+| 2 | Sammlung: das Hauptobjekt der App | Bücher | Filme |
+| 3 | Suche | Suche | Suche |
+| 4 | Zweitwichtigstes, täglich gebraucht | Entdecken | Tagebuch |
+| 5 | Mehr | Mehr | Mehr |
+
+- In die Leiste kommt, was man fast täglich öffnet. Kleine Apps lassen Plätze weg, die Reihenfolge bleibt.
+- Nie in die Leiste: Einstellungen, Konto, Hinzufügen, Verwaltung.
+- Die Ziele wechseln nicht je nach Zustand und heißen überall gleich: Leiste, Kopf, Seitentitel, Suche.
+- Alles, was keinen Platz hat, gehört zu „Mehr“. Dort bleibt die Markierung, auch auf den Unterseiten (macht `router.js`).
+
+### Seite „Mehr“
+
+Eine ruhige Zeilenliste aus `more.js`, kein Menü, das sich darüberlegt. Reihenfolge:
+
+1. Konto: Name, führt zu Einstellungen, Konto (fest)
+2. Weitere Ziele, die am Desktop oben stehen, zum Beispiel Statistik oder Zitate
+3. Verwalten: Listen und offene Dinge mit Anzahl, zum Beispiel Vorschläge oder Tags
+4. Darstellung, Einstellungen, Abmelden (fest)
+
+Ist dort etwas offen, bekommt „Mehr“ nur einen Punkt (`setMoreDot`), die Zahl steht in der Zeile.
+
+### Wo welches Menü sitzt
+
+| Was | Desktop ab 961 px | Handy |
+| --- | --- | --- |
+| Hauptziele | Kopfzeile Mitte, dazu die Ziele aus Gruppe 2 von „Mehr“ | Untere Leiste |
+| Hinzufügen | Gelber Knopf in der Kopfzeile | Gelber Knopf in der Kopfzeile |
+| Konto und Einstellungen | Name rechts in der Kopfzeile (`.user-pill`), dazu Zeile in der Seitenleiste | „Mehr“ |
+| Suche | Seitenleiste oder Kopfzeile | Ziel in der unteren Leiste |
+| Modus Tag, Nacht, Bunt | Seitenleiste und Einstellungen | „Mehr“ und Einstellungen |
+| Filter und Ansicht | Über der Liste oder in der Seitenleiste | Über der Liste, viele Filter als Dialog |
+| Aktionen an einem Objekt | Auf seiner Seite, Seltenes im Teil „Verwaltung“ | Genauso |
+| Abmelden | Einstellungen, Konto | „Mehr“ und Einstellungen, Konto |
+
+Kein Hamburger-Menü und kein Ziel „Mehr“ in der Kopfzeile: Am Desktop ist Platz für alles.
+
+## 4. Einstellungen
+
+Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
+
+**Aufruf:** überall dieselben Adressen. `#/settings` ist die Liste, `#/settings/<seite>` eine Unterseite, `?sec=<block>` springt zu einem Block und klappt ihn auf. Erreichbar nach der Tabelle in Abschnitt 3.
+
+**Aufbau:** Bis 960 px sieht man die Liste oder eine Unterseite mit „← Einstellungen“. Darüber steht die Liste links und die Seite rechts, ohne Auswahl ist es „Konto“. Unbekannte Seiten führen zur Liste.
+
+| Reihenfolge | Seite | Pflicht | Wert in der Liste | Inhalt |
+| --- | --- | --- | --- | --- |
+| 1 | Konto | ja, **geprüft** | Name oder Sichtbarkeit | Profil, Freigaben, Benachrichtigungen, zuletzt Abmelden |
+| 2 | Darstellung | ja, **geprüft** | Modus | Modus, Hintergrund, Optionen der Karten, Seitenleiste (nur Desktop) |
+| 3 | Werkzeuge | sobald es eines gibt | Zustand, etwa „3 ohne Cover“ | **Alle** Werkzeuge: Aufräumen, Zusammenführen, Papierkorb, Speicher, Import, Export |
+| 4 | Eigene Seiten | nein | Zustand, etwa „Verbunden“ | Zum Beispiel Geräte und Verbindungen |
+| 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Tastenbefehle (nur Desktop), zuletzt Version |
+| 6 | Verwaltung | ja, **geprüft**, nur Admin | Offene Aufgaben | Sicherungen, nächtliche Läufe, was alle Nutzer betrifft |
+
+„Geprüft“ heißt hier: Ohne die Seite startet die App nicht.
+
+- Werkzeuge liegen nur auf dieser einen Seite. Sie heißt „Werkzeuge“ oder nach den Daten der App, zum Beispiel „Bibliothek“.
+- Jede Zeile zeigt rechts, was gerade gilt.
+- Ein Block ist ein Thema in einem Panel: Titel, ein kurzer Satz, Bedienelement. Seine `id` beginnt mit `sec-`.
+- Das Häufigste ist sichtbar. Werkzeuge und Seltenes sind zugeklappt (`fold`) und laden erst beim Öffnen.
+- Alles wirkt sofort. Schalter speichern mit `bindSwitch`, bei einem Fehler springen sie zurück. „Speichern“ gibt es nur bei mehreren Textfeldern.
+- Verwaltung sehen andere gar nicht, und der Server lehnt sie zusätzlich ab (`require_admin`).
+
+| Einstellung | Bedienelement |
+| --- | --- |
+| An oder aus | `.checkbox-row` |
+| Eine von zwei bis vier kurzen | `.seg-group` |
+| Eine von vielen | `.select`, bei Bildern Kacheln mit Vorschau |
+| Zahl in einem Bereich | `.range` mit Wert im Etikett |
+| Aktion | `.btn`, Gefährliches `.btn--danger` am Ende des Blocks |
+
+## 5. Regeln aus den größten Problemen der Bibliothek
 
 | Problem dort | Regel hier | Umgesetzt in |
 | --- | --- | --- |
@@ -56,7 +151,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 | Riesige Dateien, doppelte Helfer | Höchstens 600 Zeilen je Datei, Helfer aus dem Kit. **Geprüft.** | `check.mjs` |
 | Fehlende Tokens, `style`-Attribute überall | `style`-Attribute blockiert die CSP. Berechnete Werte in ``html`…` `` mit `data-vars="--value:${pct}%"`, sonst über `el.style.setProperty('--value', …)`. **Geprüft.** | `server.rs`, `dom.js` |
 
-## 4. Ausnahmen und Änderungen
+## 6. Ausnahmen und Änderungen
 
 - Ausnahme in einer Zeile: Kommentar `kit-ok: Grund` in derselben Zeile. Ohne Grund gilt sie nicht.
 - Altlasten einer umgestellten Seite: `node kit/check.mjs --write-baseline` schreibt `kit.baseline.json` (Hugo-Seiten: `node themes/bauhaus-kit/check.mjs . --write-baseline`). Bekannte Verstöße blockieren dann nicht mehr, neue schon. Abbauen und die Datei neu schreiben.

@@ -11,6 +11,7 @@ Gemeinsame Grundlage für selbst gehostete Apps im Stil der Bibliothek: feste We
 | `template/` | Kleine lauffähige App als Startpunkt |
 | `demo/` | Alle Bausteine zum Ansehen: `node demo/server.mjs`, dann http://127.0.0.1:4180 |
 | `hugo/` | Hugo-Theme für statische Seiten (Start- und Infoseiten) mit Beispiel |
+| `docs/ARCHITEKTUR.md` | Grundentscheidungen für Aufbau, Sicherheit, Daten und Auslieferung, kommt mit in jede App |
 | `docs/DESIGN.md` | Ausführliche Designsprache mit Seitenmustern |
 
 ## Neue App
@@ -25,7 +26,7 @@ Der Ordner darf ein frisch geklontes, leeres Repo sein.
 
 ## Bausteine nach Bedarf
 
-Die Vorlage bringt Bunt und Hintergründe mit. Seitenleiste und Reader bindet eine App nur ein, wenn sie sie braucht. `demo/index.html` und `demo/demo.js` zeigen alles im Einsatz.
+Die Vorlage bringt Bunt, Hintergründe, Einstellungen und Mehr mit. Seitenleiste und Reader bindet eine App nur ein, wenn sie sie braucht. `demo/index.html` und `demo/demo.js` zeigen alles im Einsatz.
 
 | Baustein | Style | Skript | Dazu im HTML |
 | --- | --- | --- | --- |
@@ -33,8 +34,13 @@ Die Vorlage bringt Bunt und Hintergründe mit. Seitenleiste und Reader bindet ei
 | Hintergründe | `backgrounds.css` | `initBackground()`, Auswahl mit `renderBackgroundPicker(el)` | `<html data-bg="schlicht">` |
 | Seitenleiste | `sidebar.css` | `initSidebar()` | `<html data-sidebar="open">`, `.app-body` mit `<main>` und `<aside class="app-sidebar">`, Knopf mit `data-sidebar-toggle` |
 | Reader | `reader.css` | `mountReader({ … })` in einer Ansicht | nichts |
+| Einstellungen | `settings.css` | `...settingsRoutes({ konto, darstellung, tools, hilfe, verwaltung })` in den Routen | Name in der Kopfzeile: `<a class="user-pill only-desktop" href="#/settings/konto" data-tab="settings" data-user-pill hidden>`, dazu `mountUserPill()` |
+| Mehr | `settings.css` | `moreView({ groups })` als Ansicht für `/mehr` | letztes Ziel der unteren Leiste mit `data-tab="mehr"` |
+| Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
-Alle merken sich die Auswahl auf dem Gerät. Speichert eine App die Werte selbst, gibt sie bei Hintergrund und Seitenleiste `onChange` an.
+Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
+
+Bunt, Hintergründe, Seitenleiste und Reader merken sich die Auswahl auf dem Gerät. Speichert eine App die Werte selbst, gibt sie bei Hintergrund und Seitenleiste `onChange` an.
 
 Der Reader zeigt fremdes HTML in einem abgeschotteten Rahmen. Den Service Worker erreicht dieser Rahmen nicht: Offline fehlt dem Kapitel deshalb sein Style, der Text bleibt lesbar.
 

@@ -31,6 +31,8 @@
 input[type="date"].input { -webkit-appearance: none; appearance: none; text-align: left; }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline-offset: 2px; border-color: var(--ink); background: var(--paper); }
 .range { width: 100%; min-height: var(--tap); }
+.checkbox-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-size: var(--text-md); cursor: pointer; }
+.checkbox-row input { flex: none; width: 20px; height: 20px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--space-3); }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-2); }
 
@@ -41,6 +43,14 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; text-alig
 .seg-group button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .seg-group button:focus-visible { outline-offset: -4px; }
 
+/* Inhalts-Tabs: drei bis fünf Teile eines Objekts, siehe tabs.js */
+.tabs { position: sticky; top: var(--header-now, var(--header-h)); z-index: var(--z-sticky); display: flex; overflow-x: auto; scrollbar-width: none; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
+.tab { flex: 1 0 auto; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--space-3); border-bottom: 3px solid transparent; font-size: var(--text-sm); font-weight: 700; color: var(--ink-2); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tab:focus-visible { outline-offset: -4px; }
+.tab-panel { padding-top: var(--space-5); }
+@media (min-width: 961px) { .tab { flex-grow: 0; padding-inline: var(--space-4); font-size: var(--text-md); } }
+
 /* Flächen und Listen */
 .panel { padding: var(--space-5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-3); margin-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
@@ -48,6 +58,11 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; text-alig
 .page-head + .list { margin-top: calc(-1 * var(--space-6)); border-top: 0; }
 .list-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); text-align: left; }
 .list-row-title { font-weight: 700; overflow-wrap: anywhere; }
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap); list-style: none; }
+.fold-head::-webkit-details-marker { display: none; }
+.fold-head::after { content: "+"; font-size: var(--text-lg); color: var(--muted); }
+.fold[open] > .fold-head::after { content: "\2212"; }
+.fold-body { padding-top: var(--space-2); }
 .badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
 .badge--active { background: var(--blue); border-color: var(--blue); color: var(--on-color); }
 .badge--done { background: var(--green); border-color: var(--green); color: var(--on-color); }

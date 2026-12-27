@@ -19,6 +19,8 @@ pub fn config(app: &'static str) -> KitConfig {
         auth_mode: AuthMode::Authelia,
         trusted_proxies: vec!["127.0.0.1/32".parse().expect("Netz")],
         default_user: "local".into(),
+        admin_user: "admin".into(),
+        logout_url: None,
         img_sources: vec![],
         own_users_table: false,
     }

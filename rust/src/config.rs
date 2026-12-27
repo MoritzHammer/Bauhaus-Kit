@@ -19,6 +19,10 @@ pub struct KitConfig {
     pub auth_mode: AuthMode,
     pub trusted_proxies: Vec<IpNet>,
     pub default_user: String,
+    /// Name des Admins aus `ADMIN_USER`. Leer: niemand sieht die Verwaltung.
+    pub admin_user: String,
+    /// `LOGOUT_URL`, falls die Anmeldung nicht unter `auth.<Domain>` liegt.
+    pub logout_url: Option<String>,
     /// Weitere erlaubte Bildquellen für die CSP, z. B. `https://image.example.org`.
     pub img_sources: Vec<&'static str>,
     /// Für Bestandsapps: Die Tabelle `users` legt eine Migration der App an, das Kit legt sie dann nicht vorher an.
@@ -65,9 +69,17 @@ impl KitConfig {
             auth_mode,
             trusted_proxies,
             default_user: var("DEFAULT_USER").unwrap_or_else(|| "local".into()),
+            admin_user: var("ADMIN_USER").unwrap_or_default(),
+            logout_url: var("LOGOUT_URL"),
             img_sources: Vec::new(),
             own_users_table: false,
         })
+    }
+
+    /// Ohne Anmeldung gibt es nur einen Nutzer, der darf alles.
+    pub fn is_admin(&self, username: &str) -> bool {
+        let admin = self.admin_user.trim();
+        self.auth_mode == AuthMode::None || (!admin.is_empty() && admin.eq_ignore_ascii_case(username))
     }
 
     pub fn db_path(&self) -> PathBuf {

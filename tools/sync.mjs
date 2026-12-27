@@ -19,6 +19,7 @@ export function sync(app, { force = false } = {}) {
   cpSync(join(KIT, 'tools/check.mjs'), join(app, 'kit/check.mjs'));
   cpSync(join(KIT, 'tools/design.mjs'), join(app, 'kit/design.mjs'));
   for (const f of ['RULES.md', 'VERSION']) cpSync(join(KIT, f), join(app, 'kit', f));
+  cpSync(join(KIT, 'docs/ARCHITEKTUR.md'), join(app, 'kit/ARCHITEKTUR.md'));
   const version = readFileSync(join(KIT, 'VERSION'), 'utf8').trim();
   const files = Object.fromEntries(['kit', 'web/kit'].flatMap((d) => walk(join(app, d))).sort().map((p) => [relative(app, p).split(sep).join('/'), hashFile(p)]));
   writeFileSync(join(app, 'kit.lock.json'), `${JSON.stringify({ version, files }, null, 2)}\n`);
