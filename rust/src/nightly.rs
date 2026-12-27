@@ -11,11 +11,10 @@ use chrono::{Local, NaiveDateTime, NaiveTime};
 use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
-use crate::{backup, trash, AppError, AppResult, CurrentUser, Kit, TrashKind};
+use crate::{backup, db, trash, AppError, AppResult, CurrentUser, Kit, TrashKind};
 
 const MAX_ATTEMPTS: i64 = 3;
 const RETRY_MINUTES: i64 = 30;
-const CACHE_DAYS: i64 = 180;
 const STAMP: &str = "%Y-%m-%dT%H:%M:%S";
 
 type Work = Arc<dyn Fn(Kit) -> Pin<Box<dyn Future<Output = anyhow::Result<()>> + Send>> + Send + Sync>;
@@ -58,10 +57,9 @@ impl Nightly {
         Self { kit, jobs: Vec::new(), running: Arc::default() }
             .job("Datenbank sichern", |kit| async move { backup::nightly_backup(&kit).await.map(drop) })
             .job("Zwischenspeicher aufräumen", |kit| async move {
-                sqlx::query("DELETE FROM kit_cache WHERE fetched_at < unixepoch() - ? * 86400")
-                    .bind(CACHE_DAYS)
-                    .execute(&kit.db)
-                    .await?;
+                for sql in db::EXPIRED {
+                    sqlx::query(sql).execute(&kit.db).await?;
+                }
                 Ok(())
             })
     }

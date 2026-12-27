@@ -14,7 +14,7 @@ use crate::{backup, KitConfig};
 const KEEP_BACKUPS: usize = 3;
 
 /// Eigene Tabellen des Kits, erkennbar am Anfang `kit_`. Migrationen der App fassen sie nicht an.
-const KIT_TABLES: [&str; 2] = [
+const KIT_TABLES: [&str; 10] = [
     "CREATE TABLE IF NOT EXISTS kit_cache (
         key TEXT PRIMARY KEY,
         body BLOB NOT NULL,
@@ -27,6 +27,78 @@ const KIT_TABLES: [&str; 2] = [
         attempts INTEGER NOT NULL DEFAULT 0,
         error TEXT
     ) STRICT",
+    // Aufträge aus der Offline-Warteschlange (repeat.rs).
+    "CREATE TABLE IF NOT EXISTS kit_once (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0,
+        at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (user_id, key)
+    ) STRICT",
+    // Einrichtung und Tour (account.rs).
+    "CREATE TABLE IF NOT EXISTS kit_progress (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        setup TEXT NOT NULL DEFAULT 'offen',
+        tour INTEGER NOT NULL DEFAULT 0
+    ) STRICT",
+    // Zugangsschlüssel (ext.rs).
+    "CREATE TABLE IF NOT EXISTS kit_keys (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        scopes TEXT NOT NULL,
+        hash TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        last_used_at INTEGER
+    ) STRICT",
+    // Benachrichtigungen (notify.rs): Einstellungen, Geräte, zurückgehaltene, schon gesendete, Knöpfe.
+    "CREATE TABLE IF NOT EXISTS kit_notify (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        muted TEXT NOT NULL DEFAULT '',
+        quiet_from TEXT,
+        quiet_to TEXT,
+        ntfy_server TEXT,
+        ntfy_topic TEXT,
+        ntfy_token TEXT
+    ) STRICT",
+    "CREATE TABLE IF NOT EXISTS kit_devices (
+        id TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    ) STRICT",
+    "CREATE TABLE IF NOT EXISTS kit_held (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        tag TEXT,
+        notice TEXT NOT NULL,
+        at INTEGER NOT NULL DEFAULT (unixepoch())
+    ) STRICT",
+    "CREATE TABLE IF NOT EXISTS kit_notified (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (user_id, key)
+    ) STRICT",
+    "CREATE TABLE IF NOT EXISTS kit_links (
+        hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        action TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        expires_at INTEGER NOT NULL
+    ) STRICT",
+];
+
+/// Was von selbst abläuft. Räumt die nächtliche Aufgabe weg.
+pub(crate) const EXPIRED: [&str; 5] = [
+    "DELETE FROM kit_cache WHERE fetched_at < unixepoch() - 180 * 86400",
+    "DELETE FROM kit_once WHERE at < unixepoch() - 60 * 86400",
+    "DELETE FROM kit_notified WHERE at < unixepoch() - 400 * 86400",
+    "DELETE FROM kit_held WHERE at < unixepoch() - 2 * 86400",
+    "DELETE FROM kit_links WHERE expires_at < unixepoch()",
 ];
 
 /// Beginnt eine Schreibtransaktion und holt die Schreibsperre sofort. Eine normale Transaktion, die
