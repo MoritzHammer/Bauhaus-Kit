@@ -6,7 +6,7 @@ Gemeinsame Grundlage für selbst gehostete Apps im Stil der Bibliothek: feste We
 | --- | --- |
 | `RULES.md` | Feste Werte und Regeln, zuerst lesen |
 | `web/` | Tokens, Styles, Schriften, Dialog, Router, Theme, Sterne, Service Worker, dazu Bunt, Hintergründe, Seitenleiste und Reader |
-| `rust/` | Anmeldung über Authelia, SQLite mit geprüften Sicherungen, nächtliche Aufgaben, Import und Export, Papierkorb, sichere Abrufe, Bilder, Fehler, Web-Dateien |
+| `rust/` | Anmeldung über Authelia, SQLite mit geprüften Sicherungen, nächtliche Aufgaben, Import und Export, Papierkorb, sichere Abrufe, Bilder, Benachrichtigungen, Zugangsschlüssel, Verschlüsselung, Fehler, Web-Dateien |
 | `tools/` | App anlegen, Kit einspielen, Regeln prüfen |
 | `template/` | Kleine lauffähige App als Startpunkt |
 | `demo/` | Alle Bausteine zum Ansehen: `node demo/server.mjs`, dann http://127.0.0.1:4180 |
@@ -26,7 +26,7 @@ Der Ordner darf ein frisch geklontes, leeres Repo sein.
 
 ## Bausteine nach Bedarf
 
-Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehle, Import, Export, Papierkorb und nächtliche Aufgaben mit. Seitenleiste, Reader und Diagramme bindet eine App nur ein, wenn sie sie braucht. `demo/index.html` und `demo/demo.js` zeigen alles im Einsatz.
+Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehle, Import, Export, Papierkorb, nächtliche Aufgaben, Einrichtung mit Tour, Warteschlange für offline, Zugangsschlüssel, App-Sperre und Konto löschen mit. Seitenleiste, Reader, Diagramme und Benachrichtigungen bindet eine App nur ein, wenn sie sie braucht. `demo/index.html` und `demo/demo.js` zeigen alles im Einsatz.
 
 | Baustein | Style | Skript | Dazu im HTML |
 | --- | --- | --- | --- |
@@ -41,6 +41,14 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Diagramme | `charts.css` | `kpis`, `columnChart`, `barList`, `yearHeatmap` aus `charts.js`, Ergebnis in `render` | nichts |
 | Import, Export | keiner | `importBlock`, `exportBlock` unter Werkzeuge | nichts |
 | Papierkorb | `settings.css` | `trashBlock()` unter Werkzeuge | nichts |
+| Einrichtung und Tour | `guide.css` | nach `startRouter`: `initSetup({ steps, tour })`, dazu `setupBlock()` unter Hilfe | nichts |
+| Offline eintragen | keiner | `initOutbox()`, dann `sendOrKeep('POST', url, body, { label })` statt `api.post`, Wartendes mit `pending(url)` zeigen und bei `kit:outbox` neu zeichnen | nichts |
+| Langer Druck, Vibration | schon in `components.css` | `onLongPress(root, (el) => …, { signal })`, `openActions`, `haptic('success')`, dazu `hapticsBlock()` unter Darstellung | Klasse `pressable` am Element |
+| App-Sperre | schon in `shell.css` | läuft in `initShell()`, dazu `lockBlock()` unter Konto | nichts |
+| Startbild am iPhone | keiner | läuft in `initShell()` | `<link rel="apple-touch-icon">` |
+| Zugangsschlüssel | `settings.css` | `keysBlock()` unter Konto | nichts |
+| Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
+| Konto löschen | keiner | `deleteAccountBlock()` als letzter Block unter Konto | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
 Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
@@ -55,9 +63,67 @@ Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(acc
 | Import | `import_routes(kit, …)` mit einem eigenen `Importer` | Vorbild `template/src/entries.rs` |
 | Export | `csv_download`, `json_download` | nichts |
 | Abrufe fremder Dienste | Feature `fetch`, `Fetcher::new(&kit)`, dann `json` mit Zwischenspeicher oder `bytes` | nichts |
+| Zugangsschlüssel | `Ext::new(kit).scope("lesen", "Filme lesen", routen)`, `.merge(ext.routes())`, dann `app_with_ext` statt `app` | `keysBlock()`, Ausnahme für `/ext` am Proxy |
+| Benachrichtigungen | Feature `notify`, siehe unten | `notifyPage()`, `PUBLIC_URL` |
+| Passwörter verschlüsseln | `kit.secrets.seal("caldav/7", klartext)` und `open` mit demselben Zweck, darin die Nummer des Nutzers | `SECRET_KEY` oder `secret.key` |
+| Dienste im Heimnetz | `Fetcher::send(Call { … })` erreicht zusätzlich die Adressen aus `LAN_SERVICES` | Feature `fetch` |
+| Grenze für Anfragen | `kit.limiter.hit(GRENZE, absender)` mit einer eigenen `Limit` | nichts |
+| Konto löschen | `delete_account_routes(kit, \|kit, user\| async move { … })`, die Funktion räumt auf, was nicht in der Datenbank liegt | `deleteAccountBlock()`, jede Tabelle mit `ON DELETE CASCADE` |
 | Bilder | Feature `images`, `Images::new(&kit.config, "poster")`, dann `store`, `serve` und nachts `sweep` | `DefaultBodyLimit::max(images::MAX_BYTES)` am Upload |
 
-Die beiden Features stehen in `Cargo.toml` der App: `bauhaus-kit = { path = "kit/rust", features = ["fetch", "images"] }`. Wer sie nicht braucht, baut sie nicht mit.
+Die Features `fetch`, `images` und `notify` stehen in `Cargo.toml` der App: `bauhaus-kit = { path = "kit/rust", features = ["fetch", "images"] }`. Wer sie nicht braucht, baut sie nicht mit.
+
+### Zugang ohne Anmeldung
+
+Kurzbefehle, Home Assistant und die Knöpfe in Benachrichtigungen kommen an Authelia nicht vorbei. Dafür braucht der Proxy genau eine Ausnahme, und zwar für `/ext/`:
+
+```yaml
+# Authelia, vor der Regel für die ganze Domain
+access_control:
+  rules:
+    - domain: filme.example.org
+      resources: ['^/ext/.*$']
+      policy: bypass
+```
+
+Alles unter `/ext` prüft die App selbst. Eine Anfrage sieht so aus: `curl -H "Authorization: Bearer <Schlüssel>" https://filme.example.org/ext/entries`. Ohne die Ausnahme läuft die App normal weiter, nur diese Zugänge gehen nicht.
+
+Widgets, die eine Seite einbetten und keine Kopfzeile senden können, gehen damit nicht. Ein Schlüssel in der Adresse stünde in Protokollen und Verläufen.
+
+### Benachrichtigungen
+
+```rust
+static KINDS: &[NoticeKind] = &[NoticeKind { key: "frist", label: "Fristen" }];
+
+let notify = Notify::new(&kit, KINDS)?
+    .action("erledigt", |kit, user, id| async move { … })          // Knopf, nach dem Drücken verbraucht
+    .every_minute(|notify, now| async move { … });                 // Fälliges suchen und senden
+let ext = Ext::new(kit.clone()).open(notify.links());
+let api = api.merge(notify.routes()).merge(ext.routes());
+notify.clone().spawn();
+
+let notice = Notice::new("frist", "Rückgabe morgen", "Dune").url("/#/film/7").button("Erledigt", "erledigt", "7").once("frist/7/2026-12-28");
+notify.send(user_id, notice).await?;
+```
+
+`once` verhindert, dass dieselbe Sache zweimal kommt, auch nach einem Neustart. In der Ruhezeit wartet die Meldung bis zum Ende, mit `skip_when_quiet` entfällt sie.
+
+### Umgebungsvariablen
+
+| Name | Wofür | Ohne Angabe |
+| --- | --- | --- |
+| `PUBLIC_URL` | Adresse der App, für Links und Knöpfe in ntfy | Meldungen über ntfy ohne Link und Knöpfe |
+| `NTFY_URL` | Vorgeschlagener ntfy-Server | `https://ntfy.sh` |
+| `LAN_SERVICES` | Erlaubte Dienste im Heimnetz, z. B. `192.168.1.5:5232,ntfy.lan:80` | Nichts im Heimnetz ist erreichbar |
+| `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
+
+`secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.8 auf 0.9
+
+- In der App mit eigener Tabelle `users` oder eigenem `/me`: `setup` und `tour` in der Antwort ergänzen, sonst erscheint die Einrichtung nie.
+- Wer `KitConfig` selbst zusammensetzt, ergänzt `public_url`, `ntfy_url` und `lan_services`.
+- Mit `initSetup` sehen auch bestehende Nutzer die Einrichtung, bis sie „Nicht mehr anzeigen“ oder „Fertig“ wählen.
 
 ### Sicherung zurückspielen
 

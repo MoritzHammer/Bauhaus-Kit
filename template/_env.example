@@ -6,5 +6,11 @@ TRUSTED_PROXIES=172.18.0.2/32
 ADMIN_USER=
 # Uhrzeit für tägliche Sicherung und Aufräumen, "off" schaltet beides ab.
 NIGHTLY_TIME=03:30
+# Eigener Schlüssel für gespeicherte Passwörter (openssl rand -hex 32). Leer: /data/secret.key entsteht von selbst.
+SECRET_KEY=
+# Adresse der App, nur für Benachrichtigungen, z. B. https://filme.example.org
+PUBLIC_URL=
+# Erlaubte Dienste im Heimnetz mit Port, z. B. 192.168.1.5:5232. Leer: keine.
+LAN_SERVICES=
 BIND_IP=127.0.0.1
 PORT=8090

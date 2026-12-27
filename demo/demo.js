@@ -3,15 +3,21 @@ import { mountUserPill } from '/kit/js/account.js';
 import { initBackground } from '/kit/js/backgrounds.js';
 import { barList, columnChart, kpis, yearHeatmap } from '/kit/js/charts.js';
 import { $, html, render } from '/kit/js/dom.js';
+import { keysBlock } from '/kit/js/keys.js';
+import { initLock, lockBlock } from '/kit/js/lock.js';
 import { moreView, setMoreDot } from '/kit/js/more.js';
+import { initNotify, notifyPage } from '/kit/js/notify.js';
+import { initOutbox, sendOrKeep } from '/kit/js/outbox.js';
 import { mountReader } from '/kit/js/reader.js';
 import { startRouter } from '/kit/js/router.js';
 import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
-import { appearanceBlocks, backupsBlock, bindSwitch, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
+import { appearanceBlocks, backupsBlock, bindSwitch, deleteAccountBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
+import { initSetup, setupBlock } from '/kit/js/setup.js';
 import { initShortcuts, shortcutsBlock } from '/kit/js/shortcuts.js';
 import { initSidebar } from '/kit/js/sidebar.js';
 import { mountTabs } from '/kit/js/tabs.js';
 import { initTheme } from '/kit/js/theme.js';
+import { hapticsBlock, onLongPress, openActions } from '/kit/js/touch.js';
 import { exportBlock, importBlock } from '/kit/js/transfer.js';
 import { trashBlock } from '/kit/js/trash.js';
 import { toast } from '/kit/js/ui.js';
@@ -22,15 +28,22 @@ const CHAPTERS = [
   '',
 ];
 
-function startView({ root }) {
+function startView({ root, signal }) {
   render(root, html`
     <div class="page-head"><h1 class="section-title">Bausteine</h1><button type="button" class="btn btn--accent">+ Eintrag</button></div>
     <div class="stack stack--loose">
       <div class="poster-grid">${['Erstes Werk', 'Zweites Werk', 'Drittes Werk'].map((t) => html`
-        <article class="poster-card"><div class="poster"><div class="poster-empty">${t}</div></div><h2 class="poster-title"><a href="#/werk">${t}</a></h2><span class="meta-label">2026</span></article>`)}</div>
+        <article class="poster-card pressable"><div class="poster"><div class="poster-empty">${t}</div></div><h2 class="poster-title"><a href="#/werk">${t}</a></h2><span class="meta-label">2026</span></article>`)}</div>
       <div class="stack">${['Zahlen', 'Verlauf', 'Gerät'].map((t) => html`
         <section class="panel"><h2 class="panel-title">${t}</h2><p class="hint">Hinweis zum Abschnitt.</p><span class="badge badge--done">Erledigt</span></section>`)}</div>
     </div>`);
+  onLongPress(root, (el) => {
+    const title = $('.poster-title', el).textContent;
+    openActions({ title, items: [
+      { label: 'Vormerken', run: async () => { await sendOrKeep('POST', '/api/merken', { title }, { label: title }); } },
+      { label: 'Ausblenden', danger: true, run: () => el.remove() },
+    ] });
+  }, { signal });
 }
 
 // Ein großes Objekt in Teilen
@@ -55,10 +68,10 @@ const settings = settingsRoutes({
         bindSwitch(good, async () => {});
         bindSwitch(bad, async () => { throw new Error('Nicht gespeichert.'); });
       } },
-      sessionBlock(),
+      lockBlock(), keysBlock(), sessionBlock(), deleteAccountBlock(),
     ],
   },
-  darstellung: { blocks: appearanceBlocks({ sidebar: true }) },
+  darstellung: { blocks: [...appearanceBlocks({ sidebar: true }), hapticsBlock()] },
   tools: {
     value: () => '12 Einträge',
     blocks: [
@@ -68,7 +81,8 @@ const settings = settingsRoutes({
       { id: 'sec-aufraeumen', title: 'Namen aufräumen', hint: 'Doppelte Schreibweisen zusammenlegen.', fold: true, render: text('Alles aufgeräumt.') },
     ],
   },
-  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, shortcutsBlock(), versionBlock()] },
+  more: [notifyPage()],
+  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, setupBlock(), shortcutsBlock(), versionBlock()] },
   verwaltung: { blocks: [backupsBlock(), jobsBlock()] },
 });
 
@@ -117,6 +131,7 @@ const works = listSource({
 const remote = { title: 'Vom Server', find: async (q) => { if (q.includes('kaputt')) throw new Error('Der Dienst antwortet nicht.'); return []; } };
 
 initTheme();
+initLock();
 initBackground();
 initSidebar();
 mountUserPill();
@@ -129,3 +144,19 @@ initShortcuts([
   { keys: '/', label: 'Suche', run: openSearch, sel: '.nav-tab[data-tab="suche"]' },
   { keys: 'g s', label: 'Statistik', run: () => { location.hash = '#/statistik'; }, sel: '.nav-tab[data-tab="statistik"]' },
 ]);
+initOutbox();
+initNotify();
+initSetup({
+  steps: [
+    { title: 'Willkommen', render: text('In einer Minute ist alles bereit.') },
+    { title: 'Name', render: (host) => render(host, html`<div class="field"><label for="setup-name">Wie heißt deine Sammlung?</label><input class="input" id="setup-name"></div>`),
+      save: async (host) => { if (!$('#setup-name', host).value) throw new Error('Der Name fehlt.'); } },
+    { title: 'Bereit', render: text('Mehr brauchst du nicht.') },
+  ],
+  tour: [
+    { route: '#/', sel: '.poster-card', title: 'Werke', text: 'Langer Druck zeigt Aktionen.' },
+    { route: '#/', sel: '.gibt-es-nicht', title: 'Fehlt', text: 'Dieser Schritt entfällt.' },
+    { route: '#/statistik', sel: '.kpis, .chart', title: 'Statistik', text: 'Alles auf einen Blick.' },
+    { route: '#/statistik', sel: '.bottom-nav [data-tab="mehr"]', title: 'Mehr', text: 'Alles Weitere.', only: 'phone' },
+  ],
+});

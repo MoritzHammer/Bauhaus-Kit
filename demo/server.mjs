@@ -14,7 +14,7 @@ const CSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; 
 
 // Antworten wie von rust/src/account.rs.
 const API = {
-  '/api/me': { username: 'erika', display_name: 'Erika Beispiel', auth_mode: 'authelia', is_admin: true, version: '1.2.3', logout_url: null },
+  '/api/me': { username: 'erika', display_name: 'Erika Beispiel', auth_mode: 'authelia', is_admin: true, version: '1.2.3', logout_url: null, setup: 'fertig', tour: true },
   '/api/admin/backups': [
     { name: 'nachts-2026-12-27-033000120.sqlite', bytes: 2_500_000, created_at: '2026-12-27T02:30:00Z' },
     { name: 'vor-update-2026-12-01-101500000-schema-0003.sqlite', bytes: 2_400_000, created_at: '2026-12-01T09:15:00Z' },
@@ -33,6 +33,16 @@ const API = {
     { row: 2, status: 'new', title: 'Sechstes Werk', detail: '2001' },
     { row: 4, status: 'new', title: 'Siebtes Werk', detail: '2002' },
   ] },
+  '/api/keys': { scopes: [{ key: 'lesen', label: 'Werke lesen' }, { key: 'eintragen', label: 'Werke anlegen' }], keys: [{ id: 3, name: 'Kurzbefehl am iPhone', scopes: ['Werke anlegen'], created_at: 1798300000, last_used_at: 1798360000 }] },
+  '/api/notify': {
+    push_key: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+    devices: [{ id: 'handy', name: 'iPhone, Safari', created_at: 1798300000 }],
+    kinds: [{ key: 'neu', label: 'Neue Werke', on: true }, { key: 'frist', label: 'Fristen', on: false }],
+    quiet_from: '22:00', quiet_to: '07:00', ntfy: { server: 'https://ntfy.sh', topic: null, has_token: false },
+  },
+  '/api/notify/test': { sent: 1, failed: 0, held: false },
+  '/api/me/progress': {},
+  '/api/merken': {},
   '/api/import': { added: 2, counts: { new: 2, duplicate: 1, error: 1 } },
 };
 

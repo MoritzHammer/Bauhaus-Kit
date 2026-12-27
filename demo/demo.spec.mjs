@@ -138,7 +138,7 @@ test('Einstellungen am Handy: Liste oder Unterseite, Zurück führt zur Liste', 
   await page.locator('#main').getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen');
   const list = page.getByRole('navigation', { name: 'Einstellungen' });
-  expect(await list.locator('.list-row-title').allTextContents()).toEqual(['Konto', 'Darstellung', 'Werkzeuge', 'Hilfe', 'Verwaltung']);
+  expect(await list.locator('.list-row-title').allTextContents()).toEqual(['Konto', 'Darstellung', 'Werkzeuge', 'Benachrichtigungen', 'Hilfe', 'Verwaltung']);
   await expect(list).toContainText('Version 1.2.3');
   await expect(current(page, '.settings-nav')).toHaveCount(0);
   await list.getByRole('link', { name: 'Hilfe' }).click();
@@ -350,7 +350,7 @@ test('Suche: Akzente, Einstellungen, Adresse, Pfeiltasten und Fehler einer Quell
 
 test('Suche: Verwaltung finden nur Admins', async ({ page }) => {
   await page.route('**/api/me', (r) => r.fulfill({ json: { username: 'max', auth_mode: 'authelia', is_admin: false } }));
-  await page.goto('/#/suche?q=sicherungen');
+  await page.goto('/#/suche?q=aufgaben');
   await expect(page.getByText('Nichts gefunden')).toBeVisible();
 });
 
@@ -396,7 +396,7 @@ test('Diagramme: Werte als Text, alle Tage des Jahres, Höhe nach Wert', async (
   expect(leap).toBe(366);
 });
 
-const views = ['#/', '#/werk', '#/statistik', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung'];
+const views = ['#/', '#/werk', '#/statistik', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
   designTests(test, expect, views, { prepare: (page) => page.addInitScript(() => localStorage.setItem('mh_bunt', '1')) });

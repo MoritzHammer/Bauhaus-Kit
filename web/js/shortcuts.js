@@ -43,7 +43,7 @@ export function initShortcuts(items) {
   let timer = null;
   addEventListener('keydown', (e) => {
     if (!enabled() || e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (typing(e.target) || $('.modal-backdrop') || document.documentElement.classList.contains('is-reading')) return;
+    if (typing(e.target) || $('.modal-backdrop, .tour') || document.documentElement.classList.contains('is-reading')) return;
     if (e.key.length !== 1) return;
     const keys = `${first}${e.key.toLowerCase()}`;
     clearTimeout(timer);

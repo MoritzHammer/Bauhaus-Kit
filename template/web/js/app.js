@@ -3,11 +3,14 @@ import { initBackground } from '/kit/js/backgrounds.js';
 import { api } from '/kit/js/api.js';
 import { $ } from '/kit/js/dom.js';
 import { moreView } from '/kit/js/more.js';
+import { initOutbox } from '/kit/js/outbox.js';
 import { startRouter } from '/kit/js/router.js';
 import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
+import { initSetup } from '/kit/js/setup.js';
 import { initShell } from '/kit/js/shell.js';
 import { initShortcuts } from '/kit/js/shortcuts.js';
 import { entriesView, openEntry } from './entries.js';
+import { setupSteps, tourSteps } from './guide.js';
 import { settings } from './settings.js';
 
 initShell();
@@ -35,3 +38,5 @@ initShortcuts([
   { keys: 'n', label: 'Neuer Eintrag', run: add, sel: '#btn-add' },
   { keys: 'g e', label: 'Einträge', run: () => { location.hash = '#/'; }, sel: '.nav-tab[data-tab="start"]' },
 ]);
+initOutbox();
+initSetup({ steps: setupSteps({ onSaved: () => router.reload() }), tour: tourSteps });
