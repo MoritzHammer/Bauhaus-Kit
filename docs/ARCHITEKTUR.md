@@ -24,6 +24,7 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 
 - Zustand, zu dem man zurückwill (Unterseite, Teil, Suche), steht in der Adresse.
 - Was für den Nutzer gilt, liegt am Server. Was für das Gerät gilt (Modus, Hintergrund, Seitenleiste), liegt in `localStorage` und wird vor dem ersten Zeichnen gesetzt.
+- Eine Änderung mit `X-Kit-Once` wirkt nur einmal, auch wenn sie zweimal ankommt. Darauf baut die Warteschlange für offline Eingetragenes. (Kit: `repeat.rs`, `outbox.js`)
 - Daten fremder Dienste werden in SQLite zwischengespeichert. Fällt der Dienst aus, bleibt die App benutzbar. (Kit: `fetch.rs`)
 - Tabellen mit `kit_` am Anfang gehören dem Kit.
 
@@ -33,7 +34,7 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | --- | --- | --- |
 | Anmeldung | Authelia meldet an, die App speichert keine Passwörter. `Remote-User` gilt nur von Adressen in `TRUSTED_PROXIES`. Ohne diese Angabe oder mit einem offenen Netz startet die App nicht. | Kit: `config.rs`, `auth.rs` |
 | Erreichbarkeit | Der Container lauscht am Host nur auf `127.0.0.1` oder im Netz des Proxys. Der Proxy setzt `Remote-User` selbst und verwirft den Wert des Browsers. | Kit: `docker-compose.yml` der Vorlage. Proxy: Betreiber |
-| Zugriff | Alles unter `/api` liegt hinter der Anmeldung. Ein öffentlicher Pfad ist eine eigene, begründete Ausnahme. | Kit: `server.rs` |
+| Zugriff | Alles unter `/api` liegt hinter der Anmeldung. Ohne Anmeldung erreichbar ist nur `/ext`, und dort weist sich jede Anfrage mit einem Schlüssel oder einem Link zum einmaligen Gebrauch aus. | Kit: `server.rs`, `ext.rs` |
 | Trennung der Nutzer | Neues ist privat. Jede Abfrage filtert nach `user.id`. Fremdes ergibt 404, damit nicht erkennbar ist, dass es existiert. Jeder Bereich hat einen Test mit zwei Nutzern. | App, Vorbild `entries.rs` |
 | Rollen | Es gibt Nutzer und einen Admin (`ADMIN_USER`). Ohne Angabe hat niemand Adminrechte. Handler der Verwaltung beginnen mit `kit.require_admin(&user)?`. Ausblenden in der Oberfläche ist kein Schutz. | Kit: `account.rs`. Aufruf: App |
 | Fremde Seiten | Schreiben geht nur von der eigenen Seite, geprüft an `Origin` und `Sec-Fetch-Site`. Lesen ändert nie etwas. | Kit: `auth.rs`. Kein Schreiben per `GET`: App |
@@ -41,9 +42,16 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | Fremdes HTML | Nur im abgeschotteten Rahmen. `allow-scripts` und `allow-same-origin` stehen nie zusammen. | Kit: `reader.js` |
 | Dateien von Nutzern | Größe begrenzen, Typ am Inhalt prüfen statt am Namen, eigener Dateiname. Aktive Inhalte (HTML, SVG, Skripte) nie unter der eigenen Adresse ausliefern. | Bilder: Kit, `images.rs`, erzeugt jedes Bild neu und legt nie das Original ab. Wer ein Bild sehen darf, prüft die App. Importe: Kit, `transfer.rs`. Andere Dateien: App |
 | Abrufe fremder Adressen | Nur `https`, keine internen Adressen, auch nicht nach Weiterleitung oder Namensauflösung. Grenzen für Zeit und Größe. Zugänge zu Diensten als Kopfzeile, nicht in der Adresse. | Kit: `fetch.rs`. Kein anderer Weg nach draußen: App |
-| Links und Schlüssel | Mindestens 128 Bit Zufall, je Nutzer, einzeln widerrufbar. Öffentliche Eingaben haben eine Begrenzung der Anfragen. | App |
-| Offline-Speicher | Nur ausdrücklich erlaubte Pfade, geleert bei 401, 403 und Nutzerwechsel. | Kit: `sw-core.js`. Liste: `web/sw.js` |
-| Geheimnisse | Nur über Umgebungsvariablen, nie im Repository, im Log oder in Fehlermeldungen. | App |
+| Dienste im Heimnetz | Ausnahme von der Zeile darüber, nur für Adressen aus `LAN_SERVICES`, jeweils mit Port. Eintragen kann sie nur der Betreiber, nie ein Nutzer in der Oberfläche. Eine Weiterleitung auf eine andere interne Adresse bleibt verboten. | Kit: `config.rs`, `fetch.rs` |
+| Zugangsschlüssel | 256 Bit Zufall, je Nutzer, mit einzelnen Rechten und einzeln widerrufbar. Gespeichert ist nur die Prüfsumme, gezeigt wird er einmal. Er steht nur in der Kopfzeile, nie in der Adresse, weil Adressen in Protokollen landen. Verwaltung und Löschen gehen nie mit einem Schlüssel. | Kit: `ext.rs`. Rechte wählen: App |
+| Knöpfe in Benachrichtigungen | Link zum einmaligen Gebrauch für genau eine Aktion eines Nutzers, gültig 48 Stunden. Nur `POST`, damit eine Linkvorschau nichts auslöst. | Kit: `notify.rs` |
+| Begrenzung der Anfragen | Unter `/ext` 120 je Minute und Absender, bei falschen Schlüsseln 20 in zehn Minuten. Weitere öffentliche Eingaben bekommen eine eigene Grenze. | Kit: `limit.rs`. Eigene Grenzen: App |
+| Zugänge zu fremden Diensten | Verschlüsselt in der Datenbank (AES-256-GCM), gebunden an Nutzer und Zweck. Der Schlüssel liegt außerhalb der Datenbank und steht nicht in der Sicherung. Die Oberfläche erfährt nur, dass etwas gespeichert ist. | Kit: `secrets.rs`. Benutzen: App |
+| Inhalt von Benachrichtigungen | Push ist bis zum Gerät verschlüsselt. Bei ntfy liest der Betreiber des Servers mit, darum gehört Vertrauliches nicht in den Text. | Kit: `notify/send.rs`. Texte: App |
+| Konto löschen | Löscht in einer Transaktion alles mit `user_id`. Bleibt in einer Tabelle etwas übrig, wird nichts gelöscht und es steht im Log. Alte Sicherungen enthalten die Daten, bis neuere sie ersetzen. | Kit: `account.rs`. Jede Tabelle mit `REFERENCES users(id) ON DELETE CASCADE`, Dateien und fremde Dienste in `before`: App |
+| App-Sperre | Face ID oder Gerätecode je Gerät. Schützt vor fremden Blicken, nicht vor Angreifern mit Zugriff auf den Browser, und ersetzt nie die Anmeldung. | Kit: `lock.js` |
+| Offline-Speicher | Nur ausdrücklich erlaubte Pfade, geleert bei 401, 403 und Nutzerwechsel. Noch nicht Gesendetes trägt den Namen seines Nutzers und wird nie unter einem anderen gesendet oder gezeigt. | Kit: `sw-core.js`, `outbox.js`. Liste: `web/sw.js` |
+| Geheimnisse | Nur über Umgebungsvariablen oder die vom Kit erzeugten Dateien `secret.key` und `push.key` in `/data`, nie im Repository, im Log oder in Fehlermeldungen. | Kit: `secrets.rs`. Eigene: App |
 | Fehler | Der Nutzer sieht einen verständlichen Satz, Einzelheiten stehen nur im Log. | Kit: `error.rs` |
 | Container | Dateisystem nur lesbar, keine Sonderrechte, Grenzen für Speicher und Prozesse. | Kit: `docker-compose.yml` der Vorlage |
 
@@ -54,7 +62,7 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 - Schreiben, das zusammengehört, läuft in einer Transaktion mit `begin_write`. (Kit prüft)
 - Vor jeder Umstellung der Datenbank entsteht eine Sicherung, sonst startet das Update nicht. Die letzten drei bleiben. (Kit)
 - Jede Nacht entsteht eine weitere, die letzten sieben bleiben, dazu drei von Hand. Jede Kopie davon wird geöffnet und geprüft, bevor eine alte weicht. Alle stehen unter Einstellungen, Verwaltung. (Kit: `backup.rs`, `nightly.rs`)
-- Diese Sicherungen liegen auf demselben Datenträger und enthalten keine Bilder. Eine regelmäßige Kopie an einen anderen Ort richtet der Betreiber ein.
+- Diese Sicherungen liegen auf demselben Datenträger und enthalten weder Bilder noch `secret.key` und `push.key`. Eine regelmäßige Kopie an einen anderen Ort richtet der Betreiber ein.
 - Ein Export ist keine Sicherung.
 
 ## 5. Prüfen und ausliefern

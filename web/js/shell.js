@@ -1,8 +1,11 @@
-// Startet, was jede App braucht: Theme, Banner für Offline und Sitzung, Service Worker.
+// Startet, was jede App braucht: Theme, Sperre, Startbild, Banner für Offline und Sitzung, Service Worker.
 import { $, html, render } from './dom.js';
+import { initLock } from './lock.js';
+import { initSplash } from './splash.js';
 import { initTheme } from './theme.js';
 
-function banner(id, content, error = false) {
+/** Streifen unter der Kopfzeile, je id einmal. */
+export function banner(id, content, error = false) {
   if ($(`#${id}`)) return;
   const el = document.createElement('div');
   el.id = id;
@@ -14,6 +17,8 @@ function banner(id, content, error = false) {
 
 export function initShell() {
   initTheme();
+  initLock();
+  initSplash();
 
   const offline = () => {
     if (navigator.onLine) $('#banner-offline')?.remove();
@@ -30,5 +35,7 @@ export function initShell() {
 
   if ('serviceWorker' in navigator && isSecureContext) {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch((err) => console.warn('Service Worker:', err));
+    // Ein Knopf in einer Benachrichtigung hat etwas geändert.
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'kit:changed') dispatchEvent(new CustomEvent('kit:changed')); });
   }
 }

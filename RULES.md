@@ -14,7 +14,7 @@ Verbindlich für jede App mit diesem Kit. Entscheidungen zu Aufbau und Sicherhei
 | Radius | `--radius-sm` 2 px (Karten, Badges), `--radius-md` 4 px (Knöpfe, Felder, Panels) |
 | Tippfläche | mindestens 44 x 44 px (`--tap`) |
 | Dialog | 480, 820 oder 1120 px breit, ab 640 px abwärts Blatt von unten |
-| Ebenen | 0 bis 4 innerhalb einer Karte, sonst `--z-sticky` 20, `--z-sidebar` 60, `--z-header` 90, `--z-nav` 100, `--z-sheet` 125, `--z-dialog` 200, `--z-toast` 300 |
+| Ebenen | 0 bis 4 innerhalb einer Karte, sonst `--z-sticky` 20, `--z-sidebar` 60, `--z-header` 90, `--z-nav` 100, `--z-sheet` 125, `--z-dialog` 200, `--z-toast` 300, `--z-lock` 400 (nur App-Sperre) |
 | Bild einer Karte | 2:3 mit `.poster` |
 
 | Farbe | Bedeutung |
@@ -51,6 +51,28 @@ Nur aus `charts.js`, keine Bibliothek. Die Einheit steht im Titel oder an der Za
 | Wie entwickelt es sich? | `columnChart`, blau |
 | Was kommt am häufigsten vor? | `barList`, höchstens zehn |
 | An welchen Tagen? | `yearHeatmap`, grün |
+
+### Handy-Gefühl
+
+- Langer Druck (`onLongPress` aus `touch.js`) ist eine Abkürzung. Jede Aktion daraus gibt es auch auf einem sichtbaren Weg. Rechtsklick und Kontexttaste tun dasselbe.
+- Vibration (`haptic`) nur nach einer eigenen Berührung, wenn etwas erledigt ist oder schiefgeht. Nie als einziges Zeichen.
+- Im Querformat hält alles Abstand zur Kamera-Aussparung. Eigene Elemente am Rand nehmen `max(var(--space-4), env(safe-area-inset-left))`.
+
+### Einrichtung und Tour
+
+- Höchstens sechs Schritte, jeder überspringbar. Nichts davon ist nur dort einstellbar.
+- Schließen heißt später, frühestens am nächsten Tag. „Nicht mehr anzeigen“ gilt auf allen Geräten.
+- Die Tour zeigt echte Elemente, höchstens zwölf, je ein bis zwei Sätze. Beides startet jederzeit unter Hilfe.
+
+### Benachrichtigungen
+
+- Nur für Dinge mit Termin oder für Ereignisse, die der Nutzer nicht selbst ausgelöst hat. Jedes Thema ist abschaltbar, die Ruhezeit gilt immer.
+- Höchstens zwei Knöpfe. Ein Knopf erledigt etwas, das sich in der App zurücknehmen lässt, und löscht nie.
+
+### Offline eintragen
+
+- `sendOrKeep` nur für Änderungen, die auch Stunden später noch richtig sind: eintragen, abhaken, bewerten. Nicht für Löschen, Import, Freigaben und alles, dessen Antwort die Ansicht sofort braucht.
+- Wartendes steht sichtbar in der Liste (`pending`, Badge „Wartet“) und im Streifen unter der Kopfzeile.
 
 ## 3. Navigation und Menüs
 
@@ -128,11 +150,11 @@ Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
 
 | Reihenfolge | Seite | Pflicht | Wert in der Liste | Inhalt |
 | --- | --- | --- | --- | --- |
-| 1 | Konto | ja, **geprüft** | Name oder Sichtbarkeit | Profil, Freigaben, Benachrichtigungen, zuletzt Abmelden |
-| 2 | Darstellung | ja, **geprüft** | Modus | Modus, Hintergrund, Optionen der Karten, Seitenleiste (nur Desktop) |
+| 1 | Konto | ja, **geprüft** | Name oder Sichtbarkeit | Profil, Freigaben, App-Sperre, Zugangsschlüssel, zuletzt Abmelden und darunter zugeklappt Konto löschen |
+| 2 | Darstellung | ja, **geprüft** | Modus | Modus, Hintergrund, Optionen der Karten, Seitenleiste (nur Desktop), Vibration |
 | 3 | Werkzeuge | sobald es eines gibt | Zustand, etwa „3 ohne Cover“ | **Alle** Werkzeuge: Aufräumen, Zusammenführen, Papierkorb, Speicher, Import, Export |
-| 4 | Eigene Seiten | nein | Zustand, etwa „Verbunden“ | Zum Beispiel Geräte und Verbindungen |
-| 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Tastenbefehle (nur Desktop), zuletzt Version |
+| 4 | Eigene Seiten | nein | Zustand, etwa „Verbunden“ | Benachrichtigungen (`notifyPage`), Geräte und Verbindungen |
+| 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Einrichtung und Tour, Tastenbefehle (nur Desktop), zuletzt Version |
 | 6 | Verwaltung | ja, **geprüft**, nur Admin | Offene Aufgaben | Sicherungen, nächtliche Aufgaben, was alle Nutzer betrifft |
 
 „Geprüft“ heißt hier: Ohne die Seite startet die App nicht.

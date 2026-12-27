@@ -132,7 +132,7 @@ export function bindSwitch(input, save) {
 
 /* Fertige Blöcke für die Pflichtseiten */
 
-/** Konto: wer angemeldet ist, und Abmelden. Gehört ans Ende der Seite. */
+/** Konto: wer angemeldet ist, und Abmelden. Danach kommt nur noch deleteAccountBlock. */
 export const sessionBlock = () => ({
   id: 'sec-abmelden', title: 'Anmeldung',
   render: (host, { me }) => render(host, html`
@@ -141,6 +141,42 @@ export const sessionBlock = () => ({
       ${hasLogin(me) ? html`<a class="btn btn--danger" href="${logoutUrl(me)}">Abmelden</a>` : html`<span class="meta-label">Läuft ohne Anmeldung</span>`}
     </div>`),
 });
+
+/** Konto: alles löschen, letzter Block der Seite. Am Server: delete_account_routes. */
+export const deleteAccountBlock = () => ({
+  id: 'sec-loeschen', title: 'Konto und Daten löschen', fold: true,
+  hint: 'Löscht alles, was du hier gespeichert hast, sofort und endgültig. In alten Sicherungen bleibt es, bis neuere sie ersetzen. Deine Anmeldung bei anderen Diensten bleibt.',
+  render: (host, { me }) => {
+    render(host, html`<form class="stack">
+      <div class="field"><label for="delete-name">Zur Bestätigung „${me.username}“ eintippen</label><input class="input" id="delete-name" required autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div><button class="btn btn--danger" disabled>Konto und Daten löschen</button></div></form>`);
+    const [input, btn] = [$('input', host), $('button', host)];
+    input.addEventListener('input', () => { btn.disabled = input.value.trim() !== me.username; });
+    $('form', host).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        await api.del('/api/me', { body: { username: input.value.trim() } });
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message, { kind: 'error' });
+        return;
+      }
+      await forgetDevice().catch((err) => console.warn('Aufräumen:', err));
+      location.replace(hasLogin(me) ? logoutUrl(me) : '/');
+    });
+  },
+});
+
+/** Nach dem Löschen bleibt auch auf diesem Gerät nichts zurück. */
+async function forgetDevice() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('mh_')) localStorage.removeItem(key);
+  const reg = await navigator.serviceWorker?.getRegistration();
+  await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  await reg?.unregister();
+  if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key);
+}
 
 /** Darstellung: Modus, Hintergrund und, wenn die App eine Seitenleiste hat, deren Seite. background: Optionen für renderBackgroundPicker. */
 export const appearanceBlocks = ({ sidebar = false, background = {} } = {}) => [

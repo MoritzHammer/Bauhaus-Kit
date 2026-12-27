@@ -3,6 +3,29 @@ import { designProblems, designTests } from '../../kit/design.mjs';
 
 const TRICKY = '<img src=x onerror=alert(1)> Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
 
+// Vor allen anderen: Hier ist der Nutzer noch neu.
+test('Einrichtung legt den ersten Eintrag an und kommt danach nicht wieder', async ({ page }) => {
+  await page.goto('/');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Weiter' }).click();
+  await dialog.getByLabel('Titel').fill('Aus der Einrichtung');
+  expect(await designProblems(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.list-row')).toHaveText([/Aus der Einrichtung/]);
+  await page.reload();
+  await page.locator('.list-row').click({ button: 'right' });
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText('Noch keine Einträge')).toBeVisible();
+  await page.goto('/#/settings/hilfe');
+  await page.getByRole('button', { name: 'Tour starten' }).click();
+  for (const title of ['Hinzufügen', 'Deine Einträge', 'Suche', 'Papierkorb']) {
+    await expect(dialog.getByRole('heading')).toHaveText(title);
+    await dialog.getByRole('button', { name: /Weiter|Fertig/ }).click();
+  }
+  await expect(page).toHaveURL(/hilfe$/);
+});
+
 test('Eintrag anlegen, bewerten, löschen und zurückholen', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '+ Eintrag' }).click();
@@ -116,6 +139,44 @@ test('Offline: Seite und erlaubte Daten bleiben lesbar', async ({ page, context 
   await expect(page.getByText('Offline. Du siehst gespeicherte Daten.')).toBeVisible();
 });
 
+test('Offline eingetragen: wartet sichtbar und wird genau einmal gesendet', async ({ page, context }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.reload();
+  await expect(page.locator('.list-row')).toHaveCount(1);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: '+ Eintrag' }).click();
+  await page.getByLabel('Titel').fill('Unterwegs notiert');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('.list-row').first()).toHaveText(/Unterwegs notiert\s*Wartet/);
+  await expect(page.getByText('1 Änderung wartet auf den Server.')).toBeVisible();
+  const [item] = await page.evaluate(() => JSON.parse(localStorage.getItem('mh_outbox')));
+  await context.setOffline(false);
+  await expect(page.getByText('Wartet', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.list-row').first()).toContainText('Unterwegs notiert');
+  // Die Antwort ging verloren und derselbe Auftrag kommt noch einmal: kein zweiter Eintrag.
+  await page.evaluate((i) => localStorage.setItem('mh_outbox', JSON.stringify([i])), item);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('mh_outbox'))).toBe(null);
+  await page.reload();
+  await expect(page.locator('.list-row')).toHaveCount(2);
+  await page.locator('.list-row').first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.locator('.list-row')).toHaveCount(1);
+});
+
+test('Zugangsschlüssel aus der Oberfläche geht am echten Server', async ({ page, request }) => {
+  await page.goto('/#/settings/konto?sec=sec-schluessel');
+  await page.getByRole('button', { name: 'Schlüssel anlegen' }).click();
+  await page.getByLabel('Wofür?').fill('Uhr');
+  await page.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
+  const headers = { Authorization: `Bearer ${await page.getByLabel('Schlüssel', { exact: true }).inputValue()}` };
+  expect((await request.get('/ext/entries', { headers })).status()).toBe(200);
+  expect((await request.post('/ext/entries', { headers, data: { title: 'x' } })).status()).toBe(403);
+  expect((await request.get('/ext/entries')).status()).toBe(401);
+});
+
 test('Skripte und Styles tragen die Version, damit kein Proxy alte zur neuen Seite liefert', async ({ page }) => {
   const plain = [];
   page.on('request', (r) => { if (/\.(js|css)$/.test(new URL(r.url()).pathname) && !/\?v=[0-9a-f]{16}$/.test(r.url())) plain.push(r.url()); });
@@ -159,6 +220,10 @@ test('Export, Import, Papierkorb und Sicherung am echten Server', async ({ page 
   await page.goto('/#/settings/werkzeuge?sec=sec-papierkorb');
   await page.getByRole('button', { name: 'Zug nach Norden endgültig löschen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click();
+  await expect(page.getByText('Zug nach Norden')).toHaveCount(0);
+  // Der Rest stammt aus den Tests davor.
+  await page.getByRole('button', { name: 'Papierkorb leeren' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Papierkorb leeren' }).click();
   await expect(page.getByText('Der Papierkorb ist leer.')).toBeVisible();
 });
 

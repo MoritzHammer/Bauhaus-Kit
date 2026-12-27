@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
-use bauhaus_kit::{csv_download, json_download, AppError, AppResult, CurrentUser, ImportFile, Importer, Kit};
+use bauhaus_kit::{csv_download, json_download, AppError, AppResult, CurrentUser, Ext, ImportFile, Importer, Kit};
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
@@ -21,6 +21,12 @@ pub fn routes(kit: Kit) -> Router {
         .route("/export.csv", get(export_csv))
         .route("/export.json", get(export_json))
         .with_state(kit)
+}
+
+/// Was ein Zugangsschlüssel darf: `/ext/entries` lesen, eintragen oder beides. Ändern und Löschen gehen nur angemeldet.
+pub fn keys(ext: Ext, kit: Kit) -> Ext {
+    ext.scope("lesen", "Einträge lesen", Router::new().route("/entries", get(list)).with_state(kit.clone()))
+        .scope("eintragen", "Einträge anlegen", Router::new().route("/entries", post(create)).with_state(kit))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -171,7 +177,7 @@ async fn set_deleted(kit: &Kit, user: &CurrentUser, id: i64, deleted: bool) -> A
 
 #[cfg(test)]
 mod tests {
-    use bauhaus_kit::testing::{call, config};
+    use bauhaus_kit::testing::{call, call_ext, config};
     use serde_json::{json, Value};
 
     /// Pflichttest für jeden Bereich: Ein zweiter Nutzer darf nichts sehen und nichts ändern.
@@ -193,6 +199,29 @@ mod tests {
 
         let (_, list) = call(&app, "alice", "GET", "/api/entries", None).await;
         assert_eq!(list[0]["title"], "Geheim");
+    }
+
+    #[tokio::test]
+    async fn schluessel_sehen_nur_den_besitzer_und_koennen_nur_was_erlaubt_ist() {
+        let (_, app, _) = crate::build(config("schluessel")).await.unwrap();
+        call(&app, "alice", "POST", "/api/entries", Some(json!({ "title": "Geheim" }))).await;
+        let (_, made) = call(&app, "bob", "POST", "/api/keys", Some(json!({ "name": "Uhr", "scopes": ["eintragen"] }))).await;
+        let key = made["key"].as_str();
+        assert_eq!(call_ext(&app, key, "POST", "/ext/entries", Some(json!({ "title": "Vom Handgelenk" }))).await.0, 201);
+        assert_eq!(call_ext(&app, key, "GET", "/ext/entries", None).await.0, 403);
+        assert_eq!(call(&app, "alice", "GET", "/api/entries", None).await.1.as_array().unwrap().len(), 1);
+        assert_eq!(call(&app, "bob", "GET", "/api/entries", None).await.1[0]["title"], "Vom Handgelenk");
+    }
+
+    #[tokio::test]
+    async fn konto_loeschen_entfernt_nur_eigenes() {
+        let (_, app, _) = crate::build(config("konto")).await.unwrap();
+        for user in ["alice", "bob"] {
+            call(&app, user, "POST", "/api/entries", Some(json!({ "title": user }))).await;
+        }
+        assert_eq!(call(&app, "alice", "DELETE", "/api/me", Some(json!({ "username": "alice" }))).await.0, 204);
+        assert_eq!(call(&app, "alice", "GET", "/api/entries", None).await.1, json!([]));
+        assert_eq!(call(&app, "bob", "GET", "/api/entries", None).await.1[0]["title"], "bob");
     }
 
     #[tokio::test]

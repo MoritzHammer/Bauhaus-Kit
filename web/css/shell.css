@@ -36,6 +36,12 @@
 .banner .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .banner .btn { background: var(--paper); color: var(--ink); border-color: var(--paper); }
 
+.site-header:has(~ #banner-outbox) ~ #banner-offline { display: none; } /* Der andere Streifen sagt dasselbe genauer. */
+
+/* App-Sperre: theme-boot.js setzt die Klasse vor dem ersten Zeichnen, lock.js legt .lock darüber. */
+.is-locked body > :not(.lock) { visibility: hidden; }
+.lock { position: fixed; inset: 0; z-index: var(--z-lock); display: grid; place-content: center; justify-items: center; padding: var(--space-6); background: var(--paper); text-align: center; overflow-y: auto; }
+
 .bottom-nav { display: none; }
 @media (max-width: 960px) {
   .nav-tabs { display: none; }

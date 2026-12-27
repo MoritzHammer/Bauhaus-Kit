@@ -26,10 +26,23 @@ pub struct KitConfig {
     pub logout_url: Option<String>,
     /// Uhrzeit der nächtlichen Aufgaben aus `NIGHTLY_TIME` (Ortszeit, sonst 03:30). `None` bei `off`.
     pub nightly_time: Option<NaiveTime>,
+    /// Adresse der App von außen aus `PUBLIC_URL`, ohne Schrägstrich am Ende. Nötig für Links und Knöpfe in Benachrichtigungen.
+    pub public_url: Option<String>,
+    /// Vorgeschlagener ntfy-Server aus `NTFY_URL`, sonst `https://ntfy.sh`.
+    pub ntfy_url: Option<String>,
+    /// Dienste im Heimnetz, die `fetch.rs` erreichen darf, aus `LAN_SERVICES`. Alles andere dort bleibt gesperrt.
+    pub lan_services: Vec<LanService>,
     /// Weitere erlaubte Bildquellen für die CSP, z. B. `https://image.example.org`.
     pub img_sources: Vec<&'static str>,
     /// Für Bestandsapps: Die Tabelle `users` legt eine Migration der App an, das Kit legt sie dann nicht vorher an.
     pub own_users_table: bool,
+}
+
+/// Name oder IP und Port, genau so in der Adresse zu verwenden, z. B. `radicale:5232`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanService {
+    pub host: String,
+    pub port: u16,
 }
 
 /// Umgebungsvariable ohne Leerraum; leer zählt als nicht gesetzt.
@@ -47,6 +60,31 @@ pub fn parse_proxies(raw: &str) -> anyhow::Result<Vec<IpNet>> {
                 .with_context(|| format!("TRUSTED_PROXIES: '{s}' ist keine IP-Adresse und kein Netz."))
         })
         .collect()
+}
+
+pub fn parse_lan(raw: &str) -> anyhow::Result<Vec<LanService>> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            let (host, port) = s.rsplit_once(':').with_context(|| format!("LAN_SERVICES: Bei '{s}' fehlt der Port, z. B. radicale:5232."))?;
+            let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
+            let port = port.parse().ok().filter(|p| *p > 0).with_context(|| format!("LAN_SERVICES: '{port}' in '{s}' ist kein Port."))?;
+            if host.is_empty() || host.contains(['/', '*', '@']) {
+                bail!("LAN_SERVICES: '{s}' muss ein Name oder eine IP mit Port sein, ohne http:// und ohne Platzhalter.");
+            }
+            Ok(LanService { host, port })
+        })
+        .collect()
+}
+
+fn web_address(name: &str) -> anyhow::Result<Option<String>> {
+    let Some(raw) = var(name) else { return Ok(None) };
+    let url = raw.trim_end_matches('/');
+    if !(url.starts_with("https://") || url.starts_with("http://")) || url.contains(['?', '#']) {
+        bail!("{name} muss eine Adresse wie https://app.example.org sein, erhalten: '{raw}'");
+    }
+    Ok(Some(url.to_string()))
 }
 
 pub fn parse_nightly(raw: &str) -> anyhow::Result<Option<NaiveTime>> {
@@ -84,6 +122,9 @@ impl KitConfig {
             admin_user: var("ADMIN_USER").unwrap_or_default(),
             logout_url: var("LOGOUT_URL"),
             nightly_time: parse_nightly(&var("NIGHTLY_TIME").unwrap_or_else(|| "03:30".into()))?,
+            public_url: web_address("PUBLIC_URL")?,
+            ntfy_url: web_address("NTFY_URL")?,
+            lan_services: parse_lan(&var("LAN_SERVICES").unwrap_or_default())?,
             img_sources: Vec::new(),
             own_users_table: false,
         })
