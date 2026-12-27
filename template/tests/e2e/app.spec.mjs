@@ -136,4 +136,11 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
-designTests(test, expect, ['#/', '#/mehr', '#/gibt-es-nicht']);
+test('Einstellungen: alle Pflichtseiten, Version und Sicherungen kommen vom Server', async ({ page }) => {
+  await page.goto('/#/settings/verwaltung');
+  await expect(page.locator('.settings-row .list-row-title')).toHaveText(['Konto', 'Darstellung', 'Werkzeuge', 'Hilfe', 'Verwaltung']);
+  await expect(page.getByText('Noch keine Sicherung.')).toBeVisible();
+  await expect(page.locator('[data-value="hilfe"]')).toHaveText(/^Version \d/);
+});
+
+designTests(test, expect, ['#/', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht']);

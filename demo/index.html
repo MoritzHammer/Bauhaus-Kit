@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/kit/css/backgrounds.css">
   <link rel="stylesheet" href="/kit/css/sidebar.css">
   <link rel="stylesheet" href="/kit/css/reader.css">
+  <link rel="stylesheet" href="/kit/css/settings.css">
   <link rel="stylesheet" href="/kit/css/bunt.css">
   <link rel="icon" href="data:,">
   <script type="module" src="/demo.js"></script>
@@ -24,10 +25,10 @@
       <a class="logo" href="#/"><span class="wordmark">Bauhaus-Kit</span></a>
       <nav class="nav-tabs" aria-label="Hauptziele">
         <a class="nav-tab" href="#/" data-tab="start">Bausteine</a>
-        <a class="nav-tab" href="#/darstellung" data-tab="darstellung">Darstellung</a>
         <a class="nav-tab" href="#/lesen" data-tab="lesen">Reader</a>
+        <a class="nav-tab" href="#/statistik" data-tab="statistik">Statistik</a>
       </nav>
-      <div class="nav-actions"><button type="button" class="btn" data-sidebar-toggle aria-controls="sidebar">Leiste</button></div>
+      <div class="nav-actions"><a class="user-pill only-desktop" href="#/settings/konto" data-tab="settings" data-user-pill hidden></a><button type="button" class="btn" data-sidebar-toggle aria-controls="sidebar">Leiste</button></div>
     </div>
   </header>
   <div class="app-body">
@@ -49,14 +50,14 @@
         </div>
       </section>
       <nav class="sidebar-section sidebar-section--end" aria-label="Schnellzugriff">
-        <div class="sidebar-list"><a class="sidebar-item" href="#/darstellung">Darstellung</a></div>
+        <div class="sidebar-list"><a class="sidebar-item" href="#/settings">Einstellungen</a></div>
       </nav>
     </aside>
   </div>
   <nav class="bottom-nav" aria-label="Hauptziele">
     <a href="#/" data-tab="start">Bausteine</a>
-    <a href="#/darstellung" data-tab="darstellung">Darstellung</a>
     <a href="#/lesen" data-tab="lesen">Reader</a>
+    <a href="#/mehr" data-tab="mehr">Mehr</a>
   </nav>
 </body>
 </html>

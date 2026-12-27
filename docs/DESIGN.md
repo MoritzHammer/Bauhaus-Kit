@@ -1,6 +1,6 @@
 # DESIGN.md: Designsprache der Bibliothek
 
-> **Kopie im Bauhaus-Kit** aus `MoritzHammer/library`, Stand v0.3.49, zum Nachschlagen von Seitenmustern. Feste Werte stehen in `RULES.md` und `web/css/tokens.css` und gehen bei Widerspruch vor (z. B. sieben statt 14 Abstände, drei Breakpoints). Klassennamen und Dateipfade hier beziehen sich auf die Bibliothek.
+> **Kopie im Bauhaus-Kit** aus `MoritzHammer/library`, Stand v0.3.49, zum Nachschlagen von Seitenmustern. Feste Werte stehen in `RULES.md` und `web/css/tokens.css` und gehen bei Widerspruch vor (z. B. sieben statt 14 Abstände, drei Breakpoints). Navigation und Einstellungen sind Bausteine des Kits (`more.js`, `tabs.js`, `settings.js`), es gelten `RULES.md`, Abschnitte 3 und 4, statt der Abschnitte 9, 11 und 13 hier. Klassennamen und Dateipfade hier beziehen sich auf die Bibliothek.
 >
 > **Für wen:** Dieses Dokument richtet sich an Claude (und andere KI-Agenten), die entweder an der Bibliothek weiterbauen oder ein **neues Projekt in exakt derselben Designsprache** aufsetzen. Es beschreibt nicht nur, *wie* die Oberfläche aussieht, sondern *warum*, *in welcher Rangfolge* Entscheidungen getroffen werden und *welche Muster* für Tabs, Übersichten, Einstellungen und Hierarchie gelten.
 >

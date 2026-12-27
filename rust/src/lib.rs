@@ -1,5 +1,6 @@
 //! Gemeinsame Server-Grundlage. Apps ändern diese Dateien nicht, sondern das Kit.
 
+pub mod account;
 pub mod assets;
 pub mod auth;
 pub mod config;
@@ -9,6 +10,7 @@ pub mod server;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
+pub use account::account_routes;
 pub use auth::CurrentUser;
 pub use config::{AuthMode, KitConfig};
 pub use db::begin_write;

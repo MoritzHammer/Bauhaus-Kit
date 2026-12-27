@@ -12,9 +12,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // Dieselbe Richtlinie wie in rust/src/server.rs, damit Verstöße hier auffallen.
 const CSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
+// Antworten wie von rust/src/account.rs.
+const API = {
+  '/api/me': { username: 'erika', display_name: 'Erika Beispiel', auth_mode: 'authelia', is_admin: true, version: '1.2.3', logout_url: null },
+  '/api/admin/backups': [{ name: 'vor-update-2026-12-01-101500000-schema-0003.sqlite', bytes: 2_400_000 }],
+};
+
 createServer(async (req, res) => {
   try {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (API[path]) { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(API[path])); return; }
     const [root, rel] = path.startsWith(`${sep}kit${sep}`) ? [KIT, path.slice(5)] : [HERE, path === sep ? 'index.html' : path];
     const body = await readFile(join(root, rel));
     res.writeHead(200, { 'Content-Type': `${TYPES[extname(rel)] || 'application/octet-stream'}; charset=utf-8`, 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });

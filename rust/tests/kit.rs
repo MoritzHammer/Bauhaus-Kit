@@ -171,3 +171,24 @@ async fn bestandsapp_legt_users_selbst_an() {
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'email'").fetch_one(&kit.db).await.unwrap();
     assert_eq!(n, 1);
 }
+
+#[tokio::test]
+async fn konto_und_verwaltung() {
+    let kit = Kit::init(testing::config("konto"), &M1).await.unwrap();
+    std::fs::write(kit.config.backups_dir().join("vor-update-1.sqlite"), "abc").unwrap();
+    let app = app::<Web>(&kit, bauhaus_kit::account_routes(kit.clone(), "1.2.3"));
+
+    let (_, me) = testing::call(&app, "alice", "GET", "/api/me", None).await;
+    assert_eq!((&me["username"], &me["is_admin"], &me["version"]), (&json!("alice"), &json!(false), &json!("1.2.3")));
+    assert_eq!(testing::call(&app, "alice", "GET", "/api/admin/backups", None).await.0, 403);
+
+    let (_, admin) = testing::call(&app, "Admin", "GET", "/api/me", None).await;
+    assert_eq!(admin["is_admin"], true);
+    let (status, files) = testing::call(&app, "admin", "GET", "/api/admin/backups", None).await;
+    assert_eq!((status, files), (200, json!([{ "name": "vor-update-1.sqlite", "bytes": 3 }])));
+
+    // Ohne ADMIN_USER ist niemand Admin, auch kein leerer Name.
+    let mut cfg = testing::config("ohne-admin");
+    cfg.admin_user = " ".into();
+    assert!(!cfg.is_admin("alice") && !cfg.is_admin("") && !cfg.is_admin(" "));
+}
