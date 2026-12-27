@@ -358,3 +358,36 @@ test('Startbild: am iPhone für Hoch- und Querformat, sonst keines', async ({ pa
   expect(await run(false)).toEqual([]);
   expect(await run(true)).toEqual([[false, false], [true, true]]);
 });
+
+test('Doppeltipp auf die Lupe öffnet die Suche und wählt das Feld aus', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: phone, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await me(page);
+  const lens = page.locator('.bottom-nav a[data-tab="suche"]');
+  const input = page.getByRole('searchbox');
+  await page.goto('/#/mehr');
+  await lens.tap();
+  await expect(input).toBeVisible();
+  // Ein Tipp allein öffnet keine Tastatur, sie würde die halbe Seite verdecken.
+  await expect(input).not.toBeFocused();
+  await lens.tap();
+  await expect(input).toBeFocused();
+  await page.keyboard.type('werk');
+  await expect(page).toHaveURL(/#\/suche\?q=werk$/);
+
+  // Ist die Suche schon offen, bleibt die Eingabe stehen und wird beim Tippen ersetzt.
+  await input.blur();
+  await lens.tap();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('werk');
+  await page.keyboard.type('hintergrund');
+  await expect(input).toHaveValue('hintergrund');
+
+  // Ohne Pause dazwischen, von einer anderen Seite aus.
+  await page.goto('/#/statistik');
+  await expect(input).toHaveCount(0);
+  await lens.tap();
+  await lens.tap();
+  await expect(input).toBeFocused();
+  await context.close();
+});

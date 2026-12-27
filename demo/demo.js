@@ -13,6 +13,7 @@ import { startRouter } from '/kit/js/router.js';
 import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
 import { appearanceBlocks, backupsBlock, bindSwitch, deleteAccountBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
 import { initSetup, setupBlock } from '/kit/js/setup.js';
+import { initSearchTap } from '/kit/js/shell.js';
 import { initShortcuts, shortcutsBlock } from '/kit/js/shortcuts.js';
 import { initSidebar } from '/kit/js/sidebar.js';
 import { mountTabs } from '/kit/js/tabs.js';
@@ -132,6 +133,7 @@ const remote = { title: 'Vom Server', find: async (q) => { if (q.includes('kaput
 
 initTheme();
 initLock();
+initSearchTap();
 initBackground();
 initSidebar();
 mountUserPill();

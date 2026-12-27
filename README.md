@@ -45,6 +45,7 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Offline eintragen | keiner | `initOutbox()`, dann `sendOrKeep('POST', url, body, { label })` statt `api.post`, Wartendes mit `pending(url)` zeigen und bei `kit:outbox` neu zeichnen | nichts |
 | Langer Druck, Vibration | schon in `components.css` | `onLongPress(root, (el) => …, { signal })`, `openActions`, `haptic('success')`, dazu `hapticsBlock()` unter Darstellung | Klasse `pressable` am Element |
 | App-Sperre | schon in `shell.css` | läuft in `initShell()`, dazu `lockBlock()` unter Konto | nichts |
+| Doppeltipp auf die Lupe | keiner | läuft in `initShell()` | Link auf `#/suche`, in der Ansicht ein `input type="search"` |
 | Startbild am iPhone | keiner | läuft in `initShell()` | `<link rel="apple-touch-icon">` |
 | Zugangsschlüssel | `settings.css` | `keysBlock()` unter Konto | nichts |
 | Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
