@@ -15,7 +15,25 @@ const CSP = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; 
 // Antworten wie von rust/src/account.rs.
 const API = {
   '/api/me': { username: 'erika', display_name: 'Erika Beispiel', auth_mode: 'authelia', is_admin: true, version: '1.2.3', logout_url: null },
-  '/api/admin/backups': [{ name: 'vor-update-2026-12-01-101500000-schema-0003.sqlite', bytes: 2_400_000 }],
+  '/api/admin/backups': [
+    { name: 'nachts-2026-12-27-033000120.sqlite', bytes: 2_500_000, created_at: '2026-12-27T02:30:00Z' },
+    { name: 'vor-update-2026-12-01-101500000-schema-0003.sqlite', bytes: 2_400_000, created_at: '2026-12-01T09:15:00Z' },
+  ],
+  '/api/admin/jobs': { time: '03:30', jobs: [
+    { name: 'Datenbank sichern', success_at: '2026-12-27T03:30:00', failed: false },
+    { name: 'Papierkorb leeren', success_at: '2026-12-26T03:30:00', failed: true },
+  ] },
+  '/api/trash': [
+    { kind: 'werk', label: 'Werk', id: 7, title: 'Viertes Werk', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2027-01-19T10:00:00Z' },
+    { kind: 'werk', label: 'Werk', id: 8, title: 'Fünftes Werk', deleted_at: '2026-12-19T10:00:00Z', purge_at: '2027-01-18T10:00:00Z' },
+  ],
+  '/api/import/preview': { counts: { new: 2, duplicate: 1, error: 1 }, rows: [
+    { row: 3, status: 'error', title: 'Zeile 3', detail: 'Der Titel fehlt.' },
+    { row: 1, status: 'duplicate', title: 'Erstes Werk', detail: '1999' },
+    { row: 2, status: 'new', title: 'Sechstes Werk', detail: '2001' },
+    { row: 4, status: 'new', title: 'Siebtes Werk', detail: '2002' },
+  ] },
+  '/api/import': { added: 2, counts: { new: 2, duplicate: 1, error: 1 } },
 };
 
 createServer(async (req, res) => {

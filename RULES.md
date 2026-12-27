@@ -31,7 +31,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 1. Farben, Größen, Abstände und Ebenen nur über Tokens. **Geprüft.**
 2. Höchstens ein gefüllter Hauptknopf und 25 Bedienelemente im ersten Blick. **Geprüft.**
 3. Genau eine `h1` je Ansicht, kein seitliches Scrollen ab 320 px, Kontrast 4,5:1 in Tag und Nacht. **Geprüft.**
-4. Inhalt vor Eingabe: Keine Seite beginnt mit einem Formular.
+4. Inhalt vor Eingabe: Keine Seite beginnt mit einem Formular. Ausnahme ist die Suche.
 5. Navigation nach Abschnitt 3, Einstellungen nach Abschnitt 4.
 6. Rückgängig statt Rückfrage. `confirmDialog` nur, wenn es kein Zurück gibt, und der Knopf nennt die Aktion.
 7. Großbuchstaben nur in Titeln. Texte deutsch, in Du-Form, ohne Gedankenstriche (Zeichen **geprüft**).
@@ -40,6 +40,17 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 10. Bunt ändert nur Farben, nie Anordnung oder Größe. Eigene Bausteine nehmen dafür `--bunt-surface-*`, `--bunt-paper-*` und `--bunt-border-*`.
 11. Fremdes HTML wie Buchkapitel läuft nur im Rahmen aus `reader.js`, nie direkt in der Seite.
 12. Icons fremder Dienste sind die echten, nicht nachgezeichnet.
+
+### Diagramme
+
+Nur aus `charts.js`, keine Bibliothek. Die Einheit steht im Titel oder an der Zahl.
+
+| Frage | Baustein |
+| --- | --- |
+| Wie viel insgesamt? | `kpis`, höchstens vier |
+| Wie entwickelt es sich? | `columnChart`, blau |
+| Was kommt am häufigsten vor? | `barList`, höchstens zehn |
+| An welchen Tagen? | `yearHeatmap`, grün |
 
 ## 3. Navigation und Menüs
 
@@ -74,6 +85,7 @@ Drei bis fünf feste Ziele, bei großen Apps genau diese fünf. Höchstens fünf
 - In die Leiste kommt, was man fast täglich öffnet. Kleine Apps lassen Plätze weg, die Reihenfolge bleibt.
 - Nie in die Leiste: Einstellungen, Konto, Hinzufügen, Verwaltung.
 - Die Ziele wechseln nicht je nach Zustand und heißen überall gleich: Leiste, Kopf, Seitentitel, Suche.
+- Die Suche ist überall `#/suche` aus `search.js` und findet Inhalte, Seiten und Einstellungen.
 - Alles, was keinen Platz hat, gehört zu „Mehr“. Dort bleibt die Markierung, auch auf den Unterseiten (macht `router.js`).
 
 ### Seite „Mehr“
@@ -94,13 +106,17 @@ Ist dort etwas offen, bekommt „Mehr“ nur einen Punkt (`setMoreDot`), die Zah
 | Hauptziele | Kopfzeile Mitte, dazu die Ziele aus Gruppe 2 von „Mehr“ | Untere Leiste |
 | Hinzufügen | Gelber Knopf in der Kopfzeile | Gelber Knopf in der Kopfzeile |
 | Konto und Einstellungen | Name rechts in der Kopfzeile (`.user-pill`), dazu Zeile in der Seitenleiste | „Mehr“ |
-| Suche | Seitenleiste oder Kopfzeile | Ziel in der unteren Leiste |
+| Suche | Ziel in der Kopfzeile, Taste „/“ | Ziel in der unteren Leiste |
 | Modus Tag, Nacht, Bunt | Seitenleiste und Einstellungen | „Mehr“ und Einstellungen |
 | Filter und Ansicht | Über der Liste oder in der Seitenleiste | Über der Liste, viele Filter als Dialog |
 | Aktionen an einem Objekt | Auf seiner Seite, Seltenes im Teil „Verwaltung“ | Genauso |
 | Abmelden | Einstellungen, Konto | „Mehr“ und Einstellungen, Konto |
 
 Kein Hamburger-Menü und kein Ziel „Mehr“ in der Kopfzeile: Am Desktop ist Platz für alles.
+
+### Tastenbefehle
+
+Nur aus `shortcuts.js`. Fest sind „/“ Suche, „n“ Hinzufügen, „t“ Tag oder Nacht, „?“ Übersicht. Ziele liegen auf „g“ und dem Anfangsbuchstaben. Jeder Befehl hat auch einen sichtbaren Knopf.
 
 ## 4. Einstellungen
 
@@ -117,7 +133,7 @@ Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
 | 3 | Werkzeuge | sobald es eines gibt | Zustand, etwa „3 ohne Cover“ | **Alle** Werkzeuge: Aufräumen, Zusammenführen, Papierkorb, Speicher, Import, Export |
 | 4 | Eigene Seiten | nein | Zustand, etwa „Verbunden“ | Zum Beispiel Geräte und Verbindungen |
 | 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Tastenbefehle (nur Desktop), zuletzt Version |
-| 6 | Verwaltung | ja, **geprüft**, nur Admin | Offene Aufgaben | Sicherungen, nächtliche Läufe, was alle Nutzer betrifft |
+| 6 | Verwaltung | ja, **geprüft**, nur Admin | Offene Aufgaben | Sicherungen, nächtliche Aufgaben, was alle Nutzer betrifft |
 
 „Geprüft“ heißt hier: Ohne die Seite startet die App nicht.
 

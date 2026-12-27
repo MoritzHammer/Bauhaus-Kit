@@ -13,6 +13,8 @@ services:
       ADMIN_USER: ${ADMIN_USER:-}
       # Nur nötig, wenn Authelia nicht unter auth.<Domain> liegt.
       LOGOUT_URL: ${LOGOUT_URL:-}
+      # Tägliche Sicherung und Aufräumen, Ortszeit. "off" schaltet beides ab.
+      NIGHTLY_TIME: "${NIGHTLY_TIME:-03:30}"
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

@@ -69,6 +69,8 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; text-alig
 .badge--stopped { background: var(--red); border-color: var(--red); color: var(--on-color); }
 .badge--mark { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 
+.kbd { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; }
+
 /* Karte mit Bild 2:3 (Cover, Filmplakat) */
 .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--poster-min)), 1fr)); gap: var(--space-6) var(--space-4); }
 .poster-card { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

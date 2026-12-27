@@ -21,6 +21,7 @@ pub fn config(app: &'static str) -> KitConfig {
         default_user: "local".into(),
         admin_user: "admin".into(),
         logout_url: None,
+        nightly_time: None,
         img_sources: vec![],
         own_users_table: false,
     }

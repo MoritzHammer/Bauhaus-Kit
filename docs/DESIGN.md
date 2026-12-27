@@ -949,7 +949,7 @@ Einheitliche Bauart für `<details>`: Zusammenfassung min. 44 bis 48 px hoch, fe
 
 ## 15. Datenvisualisierung
 
-- **Nur SVG, keine Diagrammbibliothek.** Farben kommen aus den Tokens (`fill: var(--blue)`), dadurch folgen Diagramme Tag/Nacht automatisch.
+- **Keine Diagrammbibliothek.** Säulen, Balken, Heatmap und Kennzahlen kommen aus `charts.js` des Kits, anderes als SVG. Farben kommen aus den Tokens (`fill: var(--blue)`), dadurch folgen Diagramme Tag/Nacht automatisch.
 - Balken: blau (Standard), rot und gelb als zweite/dritte Reihe. Gitterlinien `--line`, Achsentext `--muted` 0,8125rem fett, Werte `--ink`.
 - **Heatmap:** Tag: leer = helles Neutral, mehr = kräftigeres Grün, **nie Schwarz**. Nacht: dunkle Skala, **mehr gelesen = heller**. Vier Stufen plus leer. Zellen Radius 2.
 - Diagramme erklären sich selbst: Titel als `.shelf-title`, Einheit im Titel oder an der Achse, Zahlen `tabular-nums`.

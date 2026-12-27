@@ -1,19 +1,25 @@
 //! Beispiel für einen Bereich der App: Einträge mit Bewertung, je Nutzer getrennt.
 
+use std::collections::HashSet;
+
 use axum::{
     extract::{Path, State},
     http::StatusCode,
+    response::Response,
     routing::{get, post, put},
     Json, Router,
 };
-use bauhaus_kit::{AppError, AppResult, CurrentUser, Kit};
+use bauhaus_kit::{csv_download, json_download, AppError, AppResult, CurrentUser, ImportFile, Importer, Kit};
 use serde::{Deserialize, Serialize};
+use sqlx::SqliteConnection;
 
 pub fn routes(kit: Kit) -> Router {
     Router::new()
         .route("/entries", get(list).post(create))
         .route("/entries/{id}", put(update).delete(remove))
         .route("/entries/{id}/restore", post(restore))
+        .route("/export.csv", get(export_csv))
+        .route("/export.json", get(export_json))
         .with_state(kit)
 }
 
@@ -26,7 +32,7 @@ struct Entry {
 }
 
 #[derive(Deserialize)]
-struct EntryInput {
+pub struct EntryInput {
     title: String,
     rating: Option<i64>,
 }
@@ -45,14 +51,73 @@ impl EntryInput {
 }
 
 async fn list(State(kit): State<Kit>, user: CurrentUser) -> AppResult<Json<Vec<Entry>>> {
-    let rows = sqlx::query_as(
+    Ok(Json(all(&kit, &user).await?))
+}
+
+async fn all(kit: &Kit, user: &CurrentUser) -> AppResult<Vec<Entry>> {
+    Ok(sqlx::query_as(
         "SELECT id, title, rating, created_at FROM entries
          WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC",
     )
     .bind(user.id)
     .fetch_all(&kit.db)
-    .await?;
-    Ok(Json(rows))
+    .await?)
+}
+
+async fn export_csv(State(kit): State<Kit>, user: CurrentUser) -> AppResult<Response> {
+    let stars = |r: i64| (r as f64 / 2.0).to_string().replace('.', ",");
+    let rows = all(&kit, &user).await?.into_iter().map(|e| vec![e.title, e.rating.map(stars).unwrap_or_default(), e.created_at]);
+    csv_download("eintraege", &["Titel", "Sterne", "Angelegt"], rows)
+}
+
+async fn export_json(State(kit): State<Kit>, user: CurrentUser) -> AppResult<Response> {
+    json_download("eintraege", &all(&kit, &user).await?)
+}
+
+/// CSV mit den Spalten Titel und Sterne (0,5 bis 5), wie sie der eigene Export schreibt.
+#[derive(Clone)]
+pub struct Import;
+
+impl Importer for Import {
+    type Item = EntryInput;
+
+    fn parse(&self, file: &ImportFile) -> AppResult<Vec<Result<EntryInput, String>>> {
+        let table = file.csv()?;
+        let (title, stars) = (table.require(&["Titel", "Title"])?, table.column(&["Sterne", "Rating"]));
+        let read = |row: &bauhaus_kit::transfer::Row| {
+            let rating = match row.get(stars).map(|v| v.replace(',', ".").parse::<f64>()) {
+                None => None,
+                // Der Bereich wird unten geprüft, hier zählt nur: halbe Sterne, keine Drittel.
+                Some(Ok(v)) if (v * 2.0).fract() == 0.0 => Some((v * 2.0) as i64),
+                Some(_) => return Err("Die Sterne sind keine Zahl in halben Schritten.".to_string()),
+            };
+            EntryInput { title: row.get(Some(title)).unwrap_or_default().into(), rating }.check().map_err(|e| e.to_string())
+        };
+        Ok(table.rows.iter().map(read).collect())
+    }
+
+    fn describe(&self, item: &EntryInput) -> (String, String) {
+        (item.title.clone(), item.rating.map(|r| format!("{} Sterne", (r as f64 / 2.0).to_string().replace('.', ","))).unwrap_or_default())
+    }
+
+    fn key(&self, item: &EntryInput) -> String {
+        item.title.to_lowercase()
+    }
+
+    async fn existing(&self, db: &mut SqliteConnection, user: &CurrentUser) -> AppResult<HashSet<String>> {
+        let titles: Vec<String> = sqlx::query_scalar("SELECT title FROM entries WHERE user_id = ? AND deleted_at IS NULL").bind(user.id).fetch_all(db).await?;
+        Ok(titles.iter().map(|t| t.to_lowercase()).collect())
+    }
+
+    async fn insert(&self, db: &mut SqliteConnection, user: &CurrentUser, item: &EntryInput) -> AppResult<()> {
+        sqlx::query("INSERT INTO entries (user_id, title, rating) VALUES (?, ?, ?)")
+            .bind(user.id)
+            .bind(&item.title)
+            .bind(item.rating)
+            .execute(db)
+            .await?;
+        Ok(())
+    }
 }
 
 async fn create(State(kit): State<Kit>, user: CurrentUser, Json(input): Json<EntryInput>) -> AppResult<(StatusCode, Json<Entry>)> {
@@ -112,7 +177,7 @@ mod tests {
     /// Pflichttest für jeden Bereich: Ein zweiter Nutzer darf nichts sehen und nichts ändern.
     #[tokio::test]
     async fn zweiter_nutzer_kommt_nicht_an_fremde_daten() {
-        let (_, app) = crate::build(config("isolation")).await.unwrap();
+        let (_, app, _) = crate::build(config("isolation")).await.unwrap();
         let (status, entry) = call(&app, "alice", "POST", "/api/entries", Some(json!({ "title": "Geheim", "rating": 9 }))).await;
         assert_eq!(status, 201);
         let path = format!("/api/entries/{}", entry["id"]);
@@ -121,6 +186,8 @@ mod tests {
         assert_eq!(call(&app, "bob", "PUT", &path, Some(json!({ "title": "x" }))).await.0, 404);
         assert_eq!(call(&app, "bob", "DELETE", &path, None).await.0, 404);
         assert_eq!(call(&app, "alice", "DELETE", &path, None).await.0, 204);
+        assert_eq!(call(&app, "bob", "GET", "/api/trash", None).await.1, json!([]));
+        assert_eq!(call(&app, "bob", "GET", "/api/export.json", None).await.1, json!([]));
         assert_eq!(call(&app, "bob", "POST", &format!("{path}/restore"), None).await.0, 404);
         assert_eq!(call(&app, "alice", "POST", &format!("{path}/restore"), None).await.0, 204);
 
@@ -130,7 +197,7 @@ mod tests {
 
     #[tokio::test]
     async fn eingaben_werden_geprueft() {
-        let (_, app) = crate::build(config("eingaben")).await.unwrap();
+        let (_, app, _) = crate::build(config("eingaben")).await.unwrap();
         for bad in [json!({ "title": "  " }), json!({ "title": "a", "rating": 0 }), json!({ "title": "a", "rating": 11 })] {
             let (status, body): (u16, Value) = call(&app, "alice", "POST", "/api/entries", Some(bad)).await;
             assert_eq!(status, 400);

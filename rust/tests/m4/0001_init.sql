@@ -1,0 +1,8 @@
+CREATE TABLE films (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    deleted_at TEXT
+) STRICT;
+CREATE UNIQUE INDEX films_once ON films (user_id, title) WHERE deleted_at IS NULL;
+CREATE TABLE views (id INTEGER PRIMARY KEY, film_id INTEGER NOT NULL REFERENCES films(id) ON DELETE CASCADE) STRICT;

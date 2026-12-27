@@ -136,11 +136,42 @@ test('Nutzerwechsel leert gespeicherte Daten', async ({ page }) => {
   await expect.poll(cached).toEqual(['/__kit_owner']);
 });
 
+test('Export, Import, Papierkorb und Sicherung am echten Server', async ({ page }) => {
+  await page.goto('/#/settings/werkzeuge');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV für Excel' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^eintraege-\d{4}-\d\d-\d\d\.csv$/);
+  const pick = (name, text) => page.locator('#sec-import input[type="file"]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const dialog = page.getByRole('dialog');
+  // Der eigene Export kommt vollständig als „schon da“ zurück.
+  await page.locator('#sec-import input[type="file"]').setInputFiles(await file.path());
+  await expect(dialog).toContainText('0 neu, 1 schon da, 0 mit Fehler');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await pick('neu.csv', 'Titel;Sterne\nZug nach Norden;4,5\n;3\nZu viel;9\n');
+  await expect(dialog).toContainText('1 neu, 0 schon da, 2 mit Fehler');
+  await dialog.getByRole('button', { name: '1 übernehmen' }).click();
+  await expect(page.getByText('1 übernommen.')).toBeVisible();
+
+  await page.goto('/#/suche?q=norden');
+  await page.locator('[data-hits] a').click();
+  await expect(dialog.getByLabel('Titel')).toHaveValue('Zug nach Norden');
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.locator('.list-row')).toHaveCount(1);
+  await page.goto('/#/settings/werkzeuge?sec=sec-papierkorb');
+  await page.getByRole('button', { name: 'Zug nach Norden endgültig löschen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click();
+  await expect(page.getByText('Der Papierkorb ist leer.')).toBeVisible();
+});
+
 test('Einstellungen: alle Pflichtseiten, Version und Sicherungen kommen vom Server', async ({ page }) => {
   await page.goto('/#/settings/verwaltung');
   await expect(page.locator('.settings-row .list-row-title')).toHaveText(['Konto', 'Darstellung', 'Werkzeuge', 'Hilfe', 'Verwaltung']);
   await expect(page.getByText('Noch keine Sicherung.')).toBeVisible();
+  await expect(page.locator('#sec-aufgaben')).toContainText('Ausgeschaltet.');
+  await page.getByRole('button', { name: 'Jetzt ausführen' }).click();
+  await expect(page.locator('#sec-aufgaben')).toContainText('Zuletzt erledigt');
+  await page.getByRole('button', { name: 'Jetzt sichern' }).click();
+  await expect(page.locator('#sec-sicherungen .list-row')).toHaveCount(2);
   await expect(page.locator('[data-value="hilfe"]')).toHaveText(/^Version \d/);
 });
 
-designTests(test, expect, ['#/', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht']);
+designTests(test, expect, ['#/', '#/suche', '#/suche?q=e', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht']);

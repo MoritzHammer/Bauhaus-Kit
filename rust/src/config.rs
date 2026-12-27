@@ -1,6 +1,7 @@
 use std::{env, path::PathBuf};
 
 use anyhow::{bail, Context};
+use chrono::NaiveTime;
 use ipnet::IpNet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,8 @@ pub struct KitConfig {
     pub admin_user: String,
     /// `LOGOUT_URL`, falls die Anmeldung nicht unter `auth.<Domain>` liegt.
     pub logout_url: Option<String>,
+    /// Uhrzeit der nächtlichen Aufgaben aus `NIGHTLY_TIME` (Ortszeit, sonst 03:30). `None` bei `off`.
+    pub nightly_time: Option<NaiveTime>,
     /// Weitere erlaubte Bildquellen für die CSP, z. B. `https://image.example.org`.
     pub img_sources: Vec<&'static str>,
     /// Für Bestandsapps: Die Tabelle `users` legt eine Migration der App an, das Kit legt sie dann nicht vorher an.
@@ -44,6 +47,15 @@ pub fn parse_proxies(raw: &str) -> anyhow::Result<Vec<IpNet>> {
                 .with_context(|| format!("TRUSTED_PROXIES: '{s}' ist keine IP-Adresse und kein Netz."))
         })
         .collect()
+}
+
+pub fn parse_nightly(raw: &str) -> anyhow::Result<Option<NaiveTime>> {
+    if raw.eq_ignore_ascii_case("off") {
+        return Ok(None);
+    }
+    NaiveTime::parse_from_str(raw, "%H:%M")
+        .map(Some)
+        .with_context(|| format!("NIGHTLY_TIME muss eine Uhrzeit wie 03:30 oder 'off' sein, erhalten: '{raw}'"))
 }
 
 impl KitConfig {
@@ -71,6 +83,7 @@ impl KitConfig {
             default_user: var("DEFAULT_USER").unwrap_or_else(|| "local".into()),
             admin_user: var("ADMIN_USER").unwrap_or_default(),
             logout_url: var("LOGOUT_URL"),
+            nightly_time: parse_nightly(&var("NIGHTLY_TIME").unwrap_or_else(|| "03:30".into()))?,
             img_sources: Vec::new(),
             own_users_table: false,
         })

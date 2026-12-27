@@ -180,7 +180,7 @@ test('Einstellungen: Wert in der Liste folgt sofort, Seitenleiste nur am Desktop
 
 test('Werkzeuge laden erst beim Öffnen, ?sec= klappt eins auf', async ({ page }) => {
   await page.goto('/#/settings/werkzeuge?sec=sec-papierkorb');
-  await expect(page.getByText('Der Papierkorb ist leer.')).toBeVisible();
+  await expect(page.getByText('Viertes Werk')).toBeVisible();
   await expect(page.getByText('Alles aufgeräumt.')).toHaveCount(0);
   await page.getByText('Namen aufräumen').click();
   await expect(page.getByText('Alles aufgeräumt.')).toBeVisible();
@@ -265,7 +265,138 @@ test('render: maskiert Werte, behält false in aria-Attributen und setzt data-va
   expect(await page.evaluate(() => window.csp.filter((v) => !v.startsWith('script-src')))).toEqual([]);
 });
 
-const views = ['#/', '#/werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung'];
+test('Papierkorb: zurückholen, endgültig löschen nur nach Rückfrage, Fehler bleibt sichtbar', async ({ page }) => {
+  const sent = [];
+  let left = [{ kind: 'werk', label: 'Werk', id: 7, title: 'Viertes <b>Werk</b>', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2027-01-19T10:00:00Z' }];
+  await page.route('**/api/trash**', (r) => {
+    const req = r.request();
+    if (req.method() === 'GET') return r.fulfill({ json: left });
+    sent.push(`${req.method()} ${new URL(req.url()).pathname}`);
+    if (sent.length === 1) return r.fulfill({ status: 409, json: { message: 'Gibt es schon wieder.' } });
+    left = [];
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto('/#/settings/werkzeuge?sec=sec-papierkorb');
+  const box = page.locator('#sec-papierkorb');
+  await expect(box).toContainText('Viertes <b>Werk</b>');
+  await expect(box).toContainText('19. Januar');
+  await box.getByRole('button', { name: 'zurückholen' }).click();
+  await expect(page.getByText('Gibt es schon wieder.')).toBeVisible();
+  await box.getByRole('button', { name: 'endgültig löschen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Abbrechen' }).click();
+  expect(sent).toEqual(['POST /api/trash/werk/7/restore']);
+  await box.getByRole('button', { name: 'endgültig löschen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click();
+  await expect(box).toContainText('Der Papierkorb ist leer.');
+  expect(sent[1]).toBe('DELETE /api/trash/werk/7');
+});
+
+test('Import: Vorschau zuerst, dann übernehmen, Dubletten nur auf Wunsch', async ({ page }) => {
+  const sent = [];
+  page.on('request', (r) => { if (r.url().includes('/api/import')) sent.push(new URL(r.url()).pathname + new URL(r.url()).search); });
+  await page.goto('/#/settings/werkzeuge');
+  const pick = () => page.locator('#sec-import input[type="file"]').setInputFiles({ name: 'werke.csv', mimeType: 'text/csv', buffer: Buffer.from('Titel\nA') });
+  await pick();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('2 neu, 1 schon da, 1 mit Fehler');
+  await expect(dialog.locator('.list-row').first()).toContainText('Der Titel fehlt.');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(sent).toEqual(['/api/import/preview']);
+  await pick();
+  await dialog.getByText('Auch übernehmen, was schon da ist').click();
+  await dialog.getByRole('button', { name: '3 übernehmen' }).click();
+  await expect(page.getByText('2 übernommen.')).toBeVisible();
+  expect(sent.at(-1)).toBe('/api/import?duplicates=true');
+});
+
+test('Verwaltung: Sicherungen zum Laden, Aufgaben mit Fehler', async ({ page }) => {
+  await page.goto('/#/settings/verwaltung');
+  await expect(page.getByRole('link', { name: 'nachts-2026-12-27-033000120.sqlite herunterladen' })).toHaveAttribute('href', '/api/admin/backups/nachts-2026-12-27-033000120.sqlite');
+  await expect(page.locator('#sec-aufgaben .badge')).toHaveText('Fehler');
+  await page.getByRole('button', { name: 'Jetzt sichern' }).click();
+  await expect(page.getByText('Gesichert und geprüft.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Jetzt sichern' })).toBeFocused();
+});
+
+test('Suche: Akzente, Einstellungen, Adresse, Pfeiltasten und Fehler einer Quelle', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/#/suche');
+  const input = page.getByRole('searchbox');
+  const hits = page.locator('[data-hits] a');
+  await expect(input).toBeFocused();
+  await input.fill('amelie');
+  await expect(hits).toHaveText([/^Amélie/]);
+  await input.fill('suden strasse');
+  await expect(hits).toHaveText([/^Straße nach Süden/]);
+  await input.fill('werk');
+  await expect(page.getByText('4 weitere.')).toBeVisible();
+  await input.fill('papierk');
+  await expect(hits.first()).toContainText('Einstellungen, Werkzeuge');
+  await expect(page).toHaveURL(/#\/suche\?q=papierk$/);
+  await page.reload();
+  await expect(hits).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await expect(hits.first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(input).toBeFocused();
+  await input.fill('kaputt');
+  await expect(page.getByRole('alert')).toHaveText('Der Dienst antwortet nicht.');
+  await input.fill('xyz');
+  await expect(page.getByText('Nichts gefunden zu „xyz“.')).toBeVisible();
+  await input.fill('hintergrund');
+  await input.press('Enter');
+  await expect(page).toHaveURL(/darstellung\?sec=sec-hintergrund$/);
+});
+
+test('Suche: Verwaltung finden nur Admins', async ({ page }) => {
+  await page.route('**/api/me', (r) => r.fulfill({ json: { username: 'max', auth_mode: 'authelia', is_admin: false } }));
+  await page.goto('/#/suche?q=sicherungen');
+  await expect(page.getByText('Nichts gefunden')).toBeVisible();
+});
+
+test('Tastenbefehle: wirken, stören nicht beim Tippen und lassen sich abschalten', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/');
+  await expect(page.locator('.nav-tab[data-tab="suche"]')).toHaveAttribute('title', 'Suche (/)');
+  await page.keyboard.press('g');
+  await page.keyboard.press('s');
+  await expect(page).toHaveURL(/#\/statistik$/);
+  await page.keyboard.press('t');
+  expect(await has(page, 'is-night')).toBe(true);
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.keyboard.type('t?');
+  await expect(page.getByRole('searchbox')).toHaveValue('t?');
+  expect(await has(page, 'is-night')).toBe(true);
+  await page.goto('/#/settings/hilfe');
+  await expect(page.getByLabel('Eingeschaltet')).toBeChecked();
+  await page.locator('#main').focus();
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog').locator('.list-row')).toHaveCount(4);
+  await page.keyboard.press('t');
+  expect(await has(page, 'is-night')).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByText('Eingeschaltet').click();
+  await page.locator('#main').focus();
+  await page.keyboard.press('t');
+  expect(await has(page, 'is-night')).toBe(true);
+});
+
+test('Diagramme: Werte als Text, alle Tage des Jahres, Höhe nach Wert', async ({ page }) => {
+  await page.goto('/#/statistik');
+  const months = page.locator('.chart', { hasText: 'Werke pro Monat' }).locator('.column');
+  await expect(months).toHaveCount(12);
+  const heights = await months.locator('.column-bar').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(heights[0]).toBe(0);
+  expect(Math.max(...heights)).toBe(heights[5]); // (5 * 7) % 12 = 11
+  await expect(page.locator('.chart', { hasText: 'Noch leer' })).toContainText('Noch keine Daten.');
+  await expect(page.locator('.heat-grid .heat-cell')).toHaveCount(365);
+  await expect(page.locator('.heat-scroll')).toHaveAttribute('aria-label', /Werke an 90 Tagen$/);
+  const leap = await page.evaluate(() => import('/kit/js/charts.js').then(({ yearHeatmap }) => String(yearHeatmap({ title: 'x', year: 2028, days: { '2028-02-29': 1 } })).match(/title="/g).length));
+  expect(leap).toBe(366);
+});
+
+const views = ['#/', '#/werk', '#/statistik', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
   designTests(test, expect, views, { prepare: (page) => page.addInitScript(() => localStorage.setItem('mh_bunt', '1')) });

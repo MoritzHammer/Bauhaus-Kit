@@ -1,9 +1,9 @@
-//! Konto und Verwaltung für die Einstellungsseite: `GET /api/me` und `GET /api/admin/backups`.
+//! Konto und Verwaltung für die Einstellungsseite: `GET /api/me`, dazu die Sicherungen aus `backup.rs`.
 
 use axum::{extract::State, routing::get, Json, Router};
 use serde_json::{json, Value};
 
-use crate::{AppError, AppResult, AuthMode, CurrentUser, Kit};
+use crate::{backup, AppError, AppResult, AuthMode, CurrentUser, Kit};
 
 impl Kit {
     /// Erste Zeile jedes Handlers der Verwaltung. Die Oberfläche blendet die Seite nur aus.
@@ -20,8 +20,8 @@ impl Kit {
 pub fn account_routes(kit: Kit, version: &'static str) -> Router {
     Router::new()
         .route("/me", get(move |State(kit): State<Kit>, user: CurrentUser| async move { me(&kit, &user, version) }))
-        .route("/admin/backups", get(backups))
-        .with_state(kit)
+        .with_state(kit.clone())
+        .merge(backup::routes(kit))
 }
 
 fn me(kit: &Kit, user: &CurrentUser, version: &str) -> Json<Value> {
@@ -33,19 +33,4 @@ fn me(kit: &Kit, user: &CurrentUser, version: &str) -> Json<Value> {
         "version": version,
         "logout_url": kit.config.logout_url,
     }))
-}
-
-/// Neueste zuerst. Der Zeitstempel steht im Namen.
-async fn backups(State(kit): State<Kit>, user: CurrentUser) -> AppResult<Json<Vec<Value>>> {
-    kit.require_admin(&user)?;
-    let mut files = Vec::new();
-    for entry in std::fs::read_dir(kit.config.backups_dir())? {
-        let entry = entry?;
-        let meta = entry.metadata()?;
-        if meta.is_file() {
-            files.push((entry.file_name().to_string_lossy().into_owned(), meta.len()));
-        }
-    }
-    files.sort_by(|a, b| b.cmp(a));
-    Ok(Json(files.into_iter().map(|(name, bytes)| json!({ "name": name, "bytes": bytes })).collect()))
 }
