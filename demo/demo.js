@@ -1,14 +1,19 @@
 // Zeigt die Bausteine des Kits mit erfundenen Inhalten. Wird nicht in Apps kopiert.
 import { mountUserPill } from '/kit/js/account.js';
 import { initBackground } from '/kit/js/backgrounds.js';
+import { barList, columnChart, kpis, yearHeatmap } from '/kit/js/charts.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { moreView, setMoreDot } from '/kit/js/more.js';
 import { mountReader } from '/kit/js/reader.js';
 import { startRouter } from '/kit/js/router.js';
-import { appearanceBlocks, backupsBlock, bindSwitch, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
+import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
+import { appearanceBlocks, backupsBlock, bindSwitch, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
+import { initShortcuts, shortcutsBlock } from '/kit/js/shortcuts.js';
 import { initSidebar } from '/kit/js/sidebar.js';
 import { mountTabs } from '/kit/js/tabs.js';
 import { initTheme } from '/kit/js/theme.js';
+import { exportBlock, importBlock } from '/kit/js/transfer.js';
+import { trashBlock } from '/kit/js/trash.js';
 import { toast } from '/kit/js/ui.js';
 
 const CHAPTERS = [
@@ -57,13 +62,14 @@ const settings = settingsRoutes({
   tools: {
     value: () => '12 Einträge',
     blocks: [
-      { id: 'sec-export', title: 'Export', hint: 'Alle Einträge als Datei.', render: (host) => render(host, html`<button type="button" class="btn">Herunterladen</button>`) },
-      { id: 'sec-papierkorb', title: 'Papierkorb', hint: 'Gelöschtes zurückholen.', fold: true, render: text('Der Papierkorb ist leer.') },
+      importBlock({ hint: 'CSV-Datei mit der Spalte Titel.' }),
+      exportBlock({ files: [{ label: 'CSV für Excel', href: '/api/export.csv' }] }),
+      trashBlock(),
       { id: 'sec-aufraeumen', title: 'Namen aufräumen', hint: 'Doppelte Schreibweisen zusammenlegen.', fold: true, render: text('Alles aufgeräumt.') },
     ],
   },
-  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, versionBlock()] },
-  verwaltung: { blocks: [backupsBlock()] },
+  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, shortcutsBlock(), versionBlock()] },
+  verwaltung: { blocks: [backupsBlock(), jobsBlock()] },
 });
 
 function readerView({ root, signal, onLeave }) {
@@ -74,6 +80,42 @@ function readerView({ root, signal, onLeave }) {
   });
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const DAYS = Object.fromEntries(Array.from({ length: 90 }, (_, i) => [new Date(Date.UTC(2026, 0, 1 + ((i * 37) % 365))).toISOString().slice(0, 10), 1 + (i % 4)]));
+
+function statsView({ root }) {
+  render(root, html`
+    <div class="page-head"><h1 class="section-title">Statistik</h1></div>
+    <div class="stack stack--loose">
+      ${kpis([{ label: 'Werke', value: 1234 }, { label: 'Im Schnitt', value: 3.8, unit: '★' }, { label: 'Zeit', value: 96, unit: 'Std.' }])}
+      <div class="charts-grid">
+        ${columnChart({ title: 'Werke pro Monat', data: MONTHS.map((label, i) => ({ label, value: (i * 7) % 12 })) })}
+        ${barList({ title: 'Häufigste Themen', unit: 'Werke', tone: 'red', data: [{ label: 'Architektur', value: 41, href: '#/werk' }, { label: 'Typografie', value: 18 }, { label: 'Möbel', value: 7 }] })}
+        ${columnChart({ title: 'Seiten pro Jahr', tone: 'yellow', data: Array.from({ length: 30 }, (_, i) => ({ label: String(1997 + i), value: 900 + ((i * 531) % 4000) })) })}
+        ${columnChart({ title: 'Noch leer', data: MONTHS.map((label) => ({ label, value: 0 })) })}
+      </div>
+      ${yearHeatmap({ title: 'Tage 2026', year: 2026, days: DAYS, unit: 'Werke' })}
+    </div>`);
+}
+
+const pages = [
+  { path: '/', tab: 'start', title: 'Bausteine', view: startView },
+  { path: '/werk', tab: 'start', title: 'Erstes Werk', view: detailView },
+  { path: '/lesen', tab: 'lesen', title: 'Reader', view: readerView },
+  { path: '/statistik', tab: 'statistik', title: 'Statistik', view: statsView },
+  { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView({ groups: () => [
+    { label: 'Auswerten', items: [{ label: 'Statistik', href: '#/statistik' }] },
+    { label: 'Verwalten', items: [{ label: 'Vorschläge', count: 2, onClick: () => toast('Vorschläge geöffnet.') }] },
+  ] }) },
+  ...settings,
+];
+const works = listSource({
+  title: 'Werke',
+  load: async () => ['Straße nach Süden', 'Amélie', ...Array.from({ length: 12 }, (_, i) => `Werk ${i + 1}`)],
+  item: (label) => ({ label, sub: '2026', href: '#/werk' }),
+});
+const remote = { title: 'Vom Server', find: async (q) => { if (q.includes('kaputt')) throw new Error('Der Dienst antwortet nicht.'); return []; } };
+
 initTheme();
 initBackground();
 initSidebar();
@@ -81,15 +123,9 @@ mountUserPill();
 setMoreDot(true);
 startRouter({
   appName: 'Bauhaus-Kit',
-  routes: [
-    { path: '/', tab: 'start', title: 'Bausteine', view: startView },
-    { path: '/werk', tab: 'start', title: 'Erstes Werk', view: detailView },
-    { path: '/lesen', tab: 'lesen', title: 'Reader', view: readerView },
-    { path: '/statistik', tab: 'statistik', title: 'Statistik', view: ({ root }) => render(root, html`<h1 class="section-title">Statistik</h1>`) },
-    { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView({ groups: () => [
-      { label: 'Auswerten', items: [{ label: 'Statistik', href: '#/statistik' }] },
-      { label: 'Verwalten', items: [{ label: 'Vorschläge', count: 2, onClick: () => toast('Vorschläge geöffnet.') }] },
-    ] }) },
-    ...settings,
-  ],
+  routes: [{ path: '/suche', tab: 'suche', title: 'Suche', view: searchView({ sources: [works, pageSource(pages), remote] }) }, ...pages],
 });
+initShortcuts([
+  { keys: '/', label: 'Suche', run: openSearch, sel: '.nav-tab[data-tab="suche"]' },
+  { keys: 'g s', label: 'Statistik', run: () => { location.hash = '#/statistik'; }, sel: '.nav-tab[data-tab="statistik"]' },
+]);

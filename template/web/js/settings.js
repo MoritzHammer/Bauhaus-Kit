@@ -1,12 +1,10 @@
 // Inhalt der Einstellungen. Aufbau und Reihenfolge gibt das Kit vor, siehe kit/RULES.md.
 import { nameOf } from '/kit/js/account.js';
 import { html, render } from '/kit/js/dom.js';
-import { appearanceBlocks, backupsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
-
-const exportBlock = {
-  id: 'sec-export', title: 'Export', hint: 'Alle Einträge als JSON-Datei.',
-  render: (host) => render(host, html`<a class="btn" href="/api/entries" download="eintraege.json">Herunterladen</a>`),
-};
+import { appearanceBlocks, backupsBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
+import { shortcutsBlock } from '/kit/js/shortcuts.js';
+import { exportBlock, importBlock } from '/kit/js/transfer.js';
+import { trashBlock } from '/kit/js/trash.js';
 
 const firstSteps = {
   id: 'sec-erste-schritte', title: 'Erste Schritte',
@@ -16,7 +14,13 @@ const firstSteps = {
 export const settings = settingsRoutes({
   konto: { value: nameOf, blocks: [sessionBlock()] },
   darstellung: { blocks: appearanceBlocks() },
-  tools: { blocks: [exportBlock] },
-  hilfe: { value: versionValue, blocks: [firstSteps, versionBlock()] },
-  verwaltung: { blocks: [backupsBlock()] },
+  tools: {
+    blocks: [
+      importBlock({ hint: 'CSV-Datei mit der Spalte Titel, auf Wunsch auch Sterne. Du siehst vorher, was ankommt.' }),
+      exportBlock({ files: [{ label: 'CSV für Excel', href: '/api/export.csv' }, { label: 'JSON', href: '/api/export.json' }] }),
+      trashBlock(),
+    ],
+  },
+  hilfe: { value: versionValue, blocks: [firstSteps, shortcutsBlock(), versionBlock()] },
+  verwaltung: { blocks: [backupsBlock(), jobsBlock()] },
 });

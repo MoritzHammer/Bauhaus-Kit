@@ -17,3 +17,5 @@
 .more-icon { flex: none; width: 24px; color: var(--ink-2); }
 .more-theme { flex-wrap: wrap; justify-content: space-between; }
 .more-logout { color: var(--red); }
+.trash-row { flex-wrap: wrap; }
+.trash-row .grow { flex-basis: 200px; }

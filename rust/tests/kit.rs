@@ -185,7 +185,9 @@ async fn konto_und_verwaltung() {
     let (_, admin) = testing::call(&app, "Admin", "GET", "/api/me", None).await;
     assert_eq!(admin["is_admin"], true);
     let (status, files) = testing::call(&app, "admin", "GET", "/api/admin/backups", None).await;
-    assert_eq!((status, files), (200, json!([{ "name": "vor-update-1.sqlite", "bytes": 3 }])));
+    assert_eq!(status, 200);
+    assert_eq!((&files[0]["name"], &files[0]["bytes"]), (&json!("vor-update-1.sqlite"), &json!(3)));
+    assert!(files[0]["created_at"].is_string());
 
     // Ohne ADMIN_USER ist niemand Admin, auch kein leerer Name.
     let mut cfg = testing::config("ohne-admin");

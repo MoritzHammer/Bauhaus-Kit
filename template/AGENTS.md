@@ -24,4 +24,5 @@ Lokal starten: `AUTH_MODE=none DATA_DIR=./data cargo run`, dann http://127.0.0.1
 1. Route in `web/js/app.js`, eigene Datei für die Ansicht.
 2. Adresse in `designTests([...])` in `tests/e2e/app.spec.mjs` eintragen.
 3. Neuer Bereich am Server: Pflichttest mit zwei Nutzern wie in `src/entries.rs`.
-4. Sollen Daten offline lesbar sein, den Pfad in `web/sw.js` unter `apiCache` eintragen.
+4. Neue Tabelle mit `deleted_at`: in `TRASH` in `src/main.rs` eintragen, sonst fehlt sie im Papierkorb.
+5. Sollen Daten offline lesbar sein, den Pfad in `web/sw.js` unter `apiCache` eintragen.

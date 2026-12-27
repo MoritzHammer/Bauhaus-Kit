@@ -9,9 +9,25 @@ use sqlx::{
     Sqlite, SqlitePool, Transaction,
 };
 
-use crate::KitConfig;
+use crate::{backup, KitConfig};
 
 const KEEP_BACKUPS: usize = 3;
+
+/// Eigene Tabellen des Kits, erkennbar am Anfang `kit_`. Migrationen der App fassen sie nicht an.
+const KIT_TABLES: [&str; 2] = [
+    "CREATE TABLE IF NOT EXISTS kit_cache (
+        key TEXT PRIMARY KEY,
+        body BLOB NOT NULL,
+        fetched_at INTEGER NOT NULL
+    ) STRICT",
+    "CREATE TABLE IF NOT EXISTS kit_jobs (
+        name TEXT PRIMARY KEY,
+        success_at TEXT,
+        attempt_at TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT
+    ) STRICT",
+];
 
 /// Beginnt eine Schreibtransaktion und holt die Schreibsperre sofort. Eine normale Transaktion, die
 /// erst liest und dann schreibt, scheitert bei gleichzeitigen Zugriffen mit „database is locked“.
@@ -51,6 +67,9 @@ pub async fn open(config: &KitConfig, migrator: &Migrator) -> anyhow::Result<Sql
         .execute(&db)
         .await?;
     }
+    for table in KIT_TABLES {
+        sqlx::query(table).execute(&db).await?;
+    }
     migrator.run(&db).await.context("Migration fehlgeschlagen")?;
     Ok(db)
 }
@@ -77,14 +96,6 @@ async fn backup_before_migration(db: &SqlitePool, config: &KitConfig, migrator: 
         .context("Sicherung vor dem Update fehlgeschlagen. Die Datenbank wurde nicht verändert")?;
     tracing::info!(file = %file.display(), "database backed up before migration");
 
-    let mut old: Vec<_> = std::fs::read_dir(config.backups_dir())?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("vor-update-")))
-        .collect();
-    old.sort();
-    for path in old.iter().take(old.len().saturating_sub(KEEP_BACKUPS)) {
-        let _ = std::fs::remove_file(path);
-    }
+    backup::keep_newest(&config.backups_dir(), "vor-update-", KEEP_BACKUPS)?;
     Ok(())
 }

@@ -5,7 +5,7 @@ import { openModal, toast } from '/kit/js/ui.js';
 
 const day = (iso) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export async function entriesView({ root, signal }) {
+export async function entriesView({ root, query, signal }) {
   const load = async () => {
     const entries = await api.get('/api/entries', { signal });
     render(root, html`
@@ -22,6 +22,11 @@ export async function entriesView({ root, signal }) {
     });
   };
   await load();
+  // Aus der Suche: gleich den Eintrag öffnen.
+  if (query.has('eintrag')) {
+    history.replaceState(history.state, '', '#/');
+    $(`[data-id="${Number(query.get('eintrag'))}"]`, root)?.click();
+  }
 }
 
 export function openEntry({ entry = null, onSaved }) {

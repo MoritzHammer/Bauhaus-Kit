@@ -24,7 +24,8 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 
 - Zustand, zu dem man zurückwill (Unterseite, Teil, Suche), steht in der Adresse.
 - Was für den Nutzer gilt, liegt am Server. Was für das Gerät gilt (Modus, Hintergrund, Seitenleiste), liegt in `localStorage` und wird vor dem ersten Zeichnen gesetzt.
-- Daten fremder Dienste werden in SQLite zwischengespeichert. Fällt der Dienst aus, bleibt die App benutzbar.
+- Daten fremder Dienste werden in SQLite zwischengespeichert. Fällt der Dienst aus, bleibt die App benutzbar. (Kit: `fetch.rs`)
+- Tabellen mit `kit_` am Anfang gehören dem Kit.
 
 ## 3. Sicherheit
 
@@ -38,8 +39,8 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 | Fremde Seiten | Schreiben geht nur von der eigenen Seite, geprüft an `Origin` und `Sec-Fetch-Site`. Lesen ändert nie etwas. | Kit: `auth.rs`. Kein Schreiben per `GET`: App |
 | Eingeschleustes HTML | Strenge CSP ohne Inline-Skripte und ohne `style`-Attribute, HTML nur über `render` und ``html`…` ``. | Kit: `server.rs`, `dom.js`, `check.mjs` |
 | Fremdes HTML | Nur im abgeschotteten Rahmen. `allow-scripts` und `allow-same-origin` stehen nie zusammen. | Kit: `reader.js` |
-| Dateien von Nutzern | Größe begrenzen, Typ am Inhalt prüfen statt am Namen, eigener Dateiname. Aktive Inhalte (HTML, SVG, Skripte) nie unter der eigenen Adresse ausliefern. | App |
-| Abrufe fremder Adressen | Nur `https`, keine internen Adressen, auch nicht nach Weiterleitung oder Namensauflösung. Grenzen für Zeit und Größe. | App |
+| Dateien von Nutzern | Größe begrenzen, Typ am Inhalt prüfen statt am Namen, eigener Dateiname. Aktive Inhalte (HTML, SVG, Skripte) nie unter der eigenen Adresse ausliefern. | Bilder: Kit, `images.rs`, erzeugt jedes Bild neu und legt nie das Original ab. Wer ein Bild sehen darf, prüft die App. Importe: Kit, `transfer.rs`. Andere Dateien: App |
+| Abrufe fremder Adressen | Nur `https`, keine internen Adressen, auch nicht nach Weiterleitung oder Namensauflösung. Grenzen für Zeit und Größe. Zugänge zu Diensten als Kopfzeile, nicht in der Adresse. | Kit: `fetch.rs`. Kein anderer Weg nach draußen: App |
 | Links und Schlüssel | Mindestens 128 Bit Zufall, je Nutzer, einzeln widerrufbar. Öffentliche Eingaben haben eine Begrenzung der Anfragen. | App |
 | Offline-Speicher | Nur ausdrücklich erlaubte Pfade, geleert bei 401, 403 und Nutzerwechsel. | Kit: `sw-core.js`. Liste: `web/sw.js` |
 | Geheimnisse | Nur über Umgebungsvariablen, nie im Repository, im Log oder in Fehlermeldungen. | App |
@@ -48,10 +49,12 @@ Gilt für jede App mit diesem Kit und liegt dort als `kit/ARCHITEKTUR.md`. Neue 
 
 ## 4. Daten nie verlieren
 
-- Löschen setzt `deleted_at` und bietet „Rückgängig“ an. Endgültig gelöscht wird nur im Papierkorb. (App)
+- Löschen setzt `deleted_at` und bietet „Rückgängig“ an. Endgültig gelöscht wird nur im Papierkorb, von Hand oder nach 30 Tagen. (Kit: `trash.rs`. Die App trägt jede Tabelle in `TRASH` ein)
+- Ein Import zeigt vorher, was ankommt, und übernimmt ganz oder gar nicht. (Kit: `transfer.rs`)
 - Schreiben, das zusammengehört, läuft in einer Transaktion mit `begin_write`. (Kit prüft)
-- Vor jeder Umstellung der Datenbank entsteht eine Sicherung, sonst startet das Update nicht. Die letzten drei bleiben und stehen unter Einstellungen, Verwaltung. (Kit)
-- Diese Sicherungen liegen auf demselben Datenträger. Eine regelmäßige Kopie an einen anderen Ort richtet der Betreiber ein.
+- Vor jeder Umstellung der Datenbank entsteht eine Sicherung, sonst startet das Update nicht. Die letzten drei bleiben. (Kit)
+- Jede Nacht entsteht eine weitere, die letzten sieben bleiben, dazu drei von Hand. Jede Kopie davon wird geöffnet und geprüft, bevor eine alte weicht. Alle stehen unter Einstellungen, Verwaltung. (Kit: `backup.rs`, `nightly.rs`)
+- Diese Sicherungen liegen auf demselben Datenträger und enthalten keine Bilder. Eine regelmäßige Kopie an einen anderen Ort richtet der Betreiber ein.
 - Ein Export ist keine Sicherung.
 
 ## 5. Prüfen und ausliefern

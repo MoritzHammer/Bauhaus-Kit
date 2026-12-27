@@ -37,7 +37,7 @@ export function settingsRoutes({ konto, darstellung, tools = null, more = [], hi
     must('hilfe'),
     { ...must('verwaltung'), admin: true },
   ];
-  const route = (path, title, page) => ({ path, title, tab: 'settings', view: (ctx) => settingsView(ctx, pages, page) });
+  const route = (path, title, page) => ({ path, title, tab: 'settings', view: (ctx) => settingsView(ctx, pages, page), settings: page });
   return [
     route('/settings', 'Einstellungen', null),
     ...pages.map((p) => route(`/settings/${p.key}`, p.name, p)),
@@ -183,13 +183,51 @@ export const versionValue = (me) => (me.version ? `Version ${me.version}` : '');
 
 const megabytes = (bytes) => `${(bytes / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 
-/** Verwaltung: Sicherungen, die das Kit vor jeder Umstellung der Datenbank anlegt. */
+const moment = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Knopf eines Blocks: sperren, ausführen, neu zeichnen. */
+function bindAction(host, { busy, work, done, redraw }) {
+  const btn = $('[data-run]', host);
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = busy;
+    try {
+      await work();
+      toast(done, { kind: 'ok' });
+    } catch (err) {
+      toast(err.message, { kind: 'error' });
+    }
+    if (!btn.isConnected) return;
+    await redraw();
+    $('[data-run]', host)?.focus();
+  });
+}
+
+/** Verwaltung: Sicherungen vor Updates, aus der Nacht und von Hand, zum Herunterladen. */
 export const backupsBlock = () => ({
-  id: 'sec-sicherungen', title: 'Sicherungen', hint: 'Entstehen automatisch, bevor ein Update die Datenbank umstellt. Die letzten drei bleiben erhalten.',
-  render: async (host, { signal }) => {
-    const files = await api.get('/api/admin/backups', { signal });
-    render(host, files.length
-      ? html`<ul class="list">${files.map((f) => html`<li class="list-row"><span class="grow body-copy">${f.name}</span><span class="meta-label">${megabytes(f.bytes)}</span></li>`)}</ul>`
-      : html`<p class="body-copy">Noch keine Sicherung. Die erste entsteht beim nächsten Update der Datenbank.</p>`);
+  id: 'sec-sicherungen', title: 'Sicherungen', hint: 'Entstehen vor jedem Update der Datenbank und mit den nächtlichen Aufgaben. Jede wird nach dem Schreiben geprüft. Bewahre ab und zu eine an einem anderen Ort auf.',
+  render: async function draw(host, ctx) {
+    const files = await api.get('/api/admin/backups', { signal: ctx.signal });
+    render(host, html`<div class="stack">${files.length
+      ? html`<ul class="list">${files.map((f) => html`<li class="list-row"><span class="grow"><span class="body-copy">${moment(f.created_at)}</span><br><span class="meta-label">${f.name}, ${megabytes(f.bytes)}</span></span>
+        <a class="btn" href="/api/admin/backups/${encodeURIComponent(f.name)}" download aria-label="${f.name} herunterladen">Laden</a></li>`)}</ul>`
+      : html`<p class="body-copy">Noch keine Sicherung.</p>`}
+      <div><button type="button" class="btn" data-run>Jetzt sichern</button></div></div>`);
+    bindAction(host, { busy: 'Wird gesichert …', work: () => api.post('/api/admin/backups'), done: 'Gesichert und geprüft.', redraw: () => draw(host, ctx) });
+  },
+});
+
+/** Verwaltung: Stand der nächtlichen Aufgaben. Braucht am Server die Routen von Nightly. */
+export const jobsBlock = () => ({
+  id: 'sec-aufgaben', title: 'Nächtliche Aufgaben', hint: 'War der Server nachts aus, holt er sie nach dem Start nach.',
+  render: async function draw(host, ctx) {
+    const { time, jobs } = await api.get('/api/admin/jobs', { signal: ctx.signal });
+    render(host, html`<div class="stack">
+      <p class="body-copy">${time ? `Jede Nacht um ${time} Uhr.` : 'Ausgeschaltet. Es entsteht keine tägliche Sicherung.'}</p>
+      <ul class="list">${jobs.map((j) => html`<li class="list-row"><span class="grow"><span class="list-row-title">${j.name}</span><br>
+        <span class="meta-label">${j.success_at ? `Zuletzt erledigt ${moment(j.success_at)}` : 'Noch nicht gelaufen'}${j.failed ? '. Der Grund steht im Log.' : ''}</span></span>
+        ${j.failed ? html`<span class="badge badge--stopped">Fehler</span>` : ''}</li>`)}</ul>
+      <div><button type="button" class="btn" data-run>Jetzt ausführen</button></div></div>`);
+    bindAction(host, { busy: 'Läuft …', work: () => api.post('/api/admin/jobs/run'), done: 'Aufgaben ausgeführt.', redraw: () => draw(host, ctx) });
   },
 });

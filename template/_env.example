@@ -4,5 +4,7 @@ APP_VERSION=0.1.0
 TRUSTED_PROXIES=172.18.0.2/32
 # Dein Name bei Authelia, damit du in den Einstellungen die Verwaltung siehst.
 ADMIN_USER=
+# Uhrzeit für tägliche Sicherung und Aufräumen, "off" schaltet beides ab.
+NIGHTLY_TIME=03:30
 BIND_IP=127.0.0.1
 PORT=8090
