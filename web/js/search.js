@@ -1,6 +1,7 @@
 // Suche über Inhalte, Seiten und Einstellungen. Ein Ziel #/suche für Handy und Desktop, die Eingabe steht als ?q= in der Adresse.
 import { getMe } from './account.js';
 import { $, html, render } from './dom.js';
+import { focusSearch } from './shell.js';
 
 const LIMIT = 8;
 const WAIT_MS = 150;
@@ -120,7 +121,5 @@ export function searchView({ sources, hint = 'Suche in allem, was du angelegt ha
 
 /** Für den Tastenbefehl „/“: zur Suche, oder ins Feld, wenn sie schon offen ist. */
 export function openSearch() {
-  const input = $('#view-root [data-search]');
-  if (input) input.select();
-  else location.hash = '#/suche';
+  if (!focusSearch()) location.hash = '#/suche';
 }

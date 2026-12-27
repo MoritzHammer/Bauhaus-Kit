@@ -15,8 +15,29 @@ export function banner(id, content, error = false) {
   $('.site-header')?.after(el);
 }
 
+/** Markiert das Suchfeld, wenn die Suche offen ist. Sonst false. */
+export function focusSearch() {
+  if (!/^#\/suche(\?|$)/.test(location.hash)) return false;
+  const input = $('#view-root input[type="search"]');
+  input?.focus();
+  input?.select();
+  return Boolean(input);
+}
+
+/**
+ * Doppeltipp auf die Lupe: Der erste Tipp öffnet die Suche, der zweite wählt das Feld aus.
+ * Das geschieht direkt im Tipp, sonst öffnet das iPhone die Tastatur nicht.
+ */
+export function initSearchTap() {
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.target.closest?.('a[href="#/suche"]') && focusSearch()) e.preventDefault();
+  });
+}
+
 export function initShell() {
   initTheme();
+  initSearchTap();
   initLock();
   initSplash();
 

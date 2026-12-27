@@ -108,6 +108,7 @@ Drei bis fünf feste Ziele, bei großen Apps genau diese fünf. Höchstens fünf
 - Nie in die Leiste: Einstellungen, Konto, Hinzufügen, Verwaltung.
 - Die Ziele wechseln nicht je nach Zustand und heißen überall gleich: Leiste, Kopf, Seitentitel, Suche.
 - Die Suche ist überall `#/suche` aus `search.js` und findet Inhalte, Seiten und Einstellungen.
+- Zweimal auf die Lupe tippen öffnet überall die Suche und wählt das Suchfeld aus, man kann sofort tippen. Ist die Suche schon offen, reicht ein Tipp. Das macht `initShell()` für jeden Link auf `#/suche`, das Feld ist `input type="search"` in `#view-root`.
 - Alles, was keinen Platz hat, gehört zu „Mehr“. Dort bleibt die Markierung, auch auf den Unterseiten (macht `router.js`).
 
 ### Seite „Mehr“
