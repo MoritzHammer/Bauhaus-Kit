@@ -48,6 +48,19 @@ test('Hintergrund: Muster wirkt sofort, folgt der Darstellung und bleibt nach de
   expect(await page.evaluate(() => window.csp)).toEqual([]);
 });
 
+test('Untere Leiste: Fünf Ziele passen auf 320 px und bleiben groß genug', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const { widths, over } = await page.evaluate(() => {
+    const nav = document.querySelector('.bottom-nav');
+    const [first] = nav.children;
+    nav.replaceChildren(...['Sammlung', 'Tagebuch', 'Suche', 'Statistik', 'Mehr'].map((text) => Object.assign(first.cloneNode(true), { textContent: text })));
+    return { widths: [...nav.children].map((a) => a.getBoundingClientRect().width), over: nav.scrollWidth - nav.clientWidth };
+  });
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(44);
+  expect(over).toBe(0);
+});
+
 test('Unbrauchbare gespeicherte Werte stören nicht', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('mh_background', '{"style":"gibt-es-nicht","intensity":"viel"}');
