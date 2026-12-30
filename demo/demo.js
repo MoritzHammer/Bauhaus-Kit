@@ -107,8 +107,8 @@ function statsView({ root }) {
       ${kpis([{ label: 'Werke', value: 1234 }, { label: 'Im Schnitt', value: 3.8, unit: '★' }, { label: 'Zeit', value: 96, unit: 'Std.' }])}
       <div class="charts-grid">
         ${columnChart({ title: 'Werke pro Monat', data: MONTHS.map((label, i) => ({ label, value: (i * 7) % 12 })) })}
-        ${barList({ title: 'Häufigste Themen', unit: 'Werke', tone: 'red', data: [{ label: 'Architektur', value: 41, href: '#/werk' }, { label: 'Typografie', value: 18 }, { label: 'Möbel', value: 7 }] })}
-        ${columnChart({ title: 'Seiten pro Jahr', tone: 'yellow', data: Array.from({ length: 30 }, (_, i) => ({ label: String(1997 + i), value: 900 + ((i * 531) % 4000) })) })}
+        ${barList({ title: 'Häufigste Themen', unit: 'Werke', data: [{ label: 'Architektur', value: 41, href: '#/werk' }, { label: 'Typografie', value: 18 }, { label: 'Möbel', value: 7 }] })}
+        ${columnChart({ title: 'Seiten pro Jahr', data: Array.from({ length: 30 }, (_, i) => ({ label: String(1997 + i), value: 900 + ((i * 531) % 4000) })) })}
         ${columnChart({ title: 'Noch leer', data: MONTHS.map((label) => ({ label, value: 0 })) })}
       </div>
       ${yearHeatmap({ title: 'Tage 2026', year: 2026, days: DAYS, unit: 'Werke' })}

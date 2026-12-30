@@ -113,6 +113,37 @@ test('Prüfung findet einen umbrochenen und einen abgeschnittenen Namen', async 
   expect(await found({ width: '60px', whiteSpace: 'normal', overflowWrap: 'anywhere' })).toEqual([expect.stringContaining('Bricht um')]);
 });
 
+test('Prüfung findet lange Seiten und verdeckte Bilder, ein Raster zählt als ein Element', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const { html, render } = await import('/kit/js/dom.js');
+    const box = document.createElement('div');
+    render(box, html`<div role="grid" aria-label="Tage">${Array.from({ length: 40 }, (_, i) => html`<button type="button" tabindex="${i ? -1 : 0}" aria-label="Tag ${i}">x</button>`)}</div>`);
+    document.querySelector('#view-root').prepend(box);
+  });
+  expect(await designProblems(page)).toEqual([]);
+  await page.evaluate(() => {
+    document.querySelector('.poster').style.position = 'relative';
+    document.querySelector('.poster').prepend(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'Liest' }));
+    document.querySelector('#view-root').style.minHeight = '5200px';
+  });
+  expect(await designProblems(page)).toEqual([expect.stringContaining('Bildschirme lang'), expect.stringContaining('Verdeckt den Titel')]);
+});
+
+test('Diagramme: keine rote Farbe, gleiche Werte ohne Balken', async ({ page }) => {
+  await page.goto('/');
+  const got = await page.evaluate(async () => {
+    const { barList } = await import('/kit/js/charts.js');
+    const { render } = await import('/kit/js/dom.js');
+    const tracks = (values) => render(document.createElement('div'), barList({ title: 'x', data: values.map((value) => ({ label: 'a', value })) })).querySelectorAll('.bar-track').length;
+    let error = '';
+    try { barList({ title: 'x', tone: 'red', data: [{ label: 'a', value: 1 }] }); } catch (err) { error = err.message; }
+    return [tracks([1, 1, 1]), tracks([2, 1]), tracks([3]), error];
+  });
+  expect(got).toEqual([0, 2, 1, expect.stringContaining('„red“')]);
+});
+
 test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
@@ -125,6 +156,34 @@ test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', a
   });
   expect(result).toEqual({ same: true, other: 60, clash: false, sizes: 1 });
   await expect(page.locator('.poster-shapes').first()).toHaveText('Erstes Werk');
+});
+
+test('Seitenleiste startet bis 1200 px zu und merkt sich die eigene Wahl', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/');
+  const bar = page.locator('.app-sidebar');
+  await expect(bar).toBeHidden();
+  await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
+  await page.reload();
+  await expect(bar).toBeVisible();
+});
+
+test('Einstellungen am Tablet: Liste und Seite nebeneinander', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto('/#/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Konto');
+  const [list, detail] = [await page.locator('.settings-nav').boundingBox(), await page.locator('.settings-detail').boundingBox()];
+  expect(list.x + list.width).toBeLessThan(detail.x);
+  await expect(page.locator('.settings-back')).toBeHidden();
+});
+
+test('Dichte: 36 px mit der Maus, 44 px mit dem Finger', async ({ browser }) => {
+  for (const [hasTouch, height] of [[false, 36], [true, 44]]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch });
+    await page.goto('/');
+    expect((await page.getByRole('button', { name: '+ Eintrag' }).boundingBox()).height).toBe(height);
+    await page.close();
+  }
 });
 
 test('Am Handy gibt es keine Seitenleiste', async ({ page }) => {
