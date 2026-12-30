@@ -12,7 +12,7 @@ Gemeinsame Grundlage für selbst gehostete Apps im Stil der Bibliothek: feste We
 | `demo/` | Alle Bausteine zum Ansehen: `node demo/server.mjs`, dann http://127.0.0.1:4180 |
 | `hugo/` | Hugo-Theme für statische Seiten (Start- und Infoseiten) mit Beispiel |
 | `docs/ARCHITEKTUR.md` | Grundentscheidungen für Aufbau, Sicherheit, Daten und Auslieferung, kommt mit in jede App |
-| `docs/DESIGN.md` | Ausführliche Designsprache mit Seitenmustern |
+| `docs/DESIGN.md` | Haltung und Muster für ganze Seiten |
 
 ## Neue App
 
@@ -132,6 +132,15 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.12 auf 0.13
+
+- `check.mjs` verlangt einen Aufruf von `designTests` in `tests/`.
+- `designTests` misst neu: höchstens sechs Bildschirme Länge am Handy und keine Badges im oberen Drittel von `.poster`. Handy und Tablet laufen jetzt mit Finger statt Maus.
+- `tone: 'red'` in Diagrammen gibt es nicht mehr und führt zu einem Fehler. Ohne Angabe ist alles blau.
+- Knöpfe sind am Desktop mit der Maus 36 px hoch. Eigene Styles mit festen 44 px auf `var(--tap)` umstellen.
+- Einstellungen zeigen ab 641 px Liste und Seite nebeneinander. Die Seitenleiste startet bis 1200 px zugeklappt, eine gespeicherte Wahl bleibt.
+- Bestehende Apps behalten ihr Zeichen. `node tools/mark.mjs <App> "<Titel>"` berechnet eines aus dem Namen.
 
 ### Von 0.11 auf 0.12
 

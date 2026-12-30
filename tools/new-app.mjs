@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { walk } from './check.mjs';
+import { logoSvg, writeIcons } from './mark.mjs';
 import { sync } from './sync.mjs';
 
 const ACTION = /uses: ([\w./-]+)@(\S+ # \S+)/g;
@@ -33,6 +34,10 @@ try {
     const next = text.replaceAll('kit-template', slug).replaceAll('Kit-Vorlage', title);
     if (next !== text) writeFileSync(file, next);
   }
+  // Jede App bekommt ihr eigenes Zeichen aus denselben Formen.
+  writeIcons(app, title);
+  const page = join(app, 'web/index.html');
+  writeFileSync(page, readFileSync(page, 'utf8').replace(/(<a class="logo" href="#\/">)<svg[\s\S]*?<\/svg>/, (_, link) => link + logoSvg(title)));
   console.log(`${title} angelegt in ${app}, Kit ${sync(app)}.
 Als Nächstes dort „cargo test“ ausführen und Cargo.lock mit einchecken, die CI braucht sie.`);
 } catch (err) { console.error(err.message); process.exit(1); }

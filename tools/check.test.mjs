@@ -4,7 +4,8 @@ import test from 'node:test';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkCss, checkLines, checkSite } from './check.mjs';
+import { behind, checkCss, checkLines, checkSite, checkTests } from './check.mjs';
+import { iconPng, logoSvg, tiles } from './mark.mjs';
 import { syncHugo } from './sync-hugo.mjs';
 
 const css = (s) => checkCss(s).length;
@@ -35,6 +36,30 @@ test('Zeilenregeln', () => {
   const ok = [['js', 'await confirmDialog({})'], ['js', 'render(el, html`<p>`)'], ['html', '<script type="module" src="/a.js"></script>'], ['rs', 'begin_write(&db)']];
   for (const [ext, line] of ok) assert.deepEqual(checkLines(ext, line), [], line);
   assert.equal(checkLines('js', '\n'.repeat(601)).length, 1);
+});
+
+test('designTests muss aufgerufen werden', () => {
+  const app = mkdtempSync(join(tmpdir(), 'app-'));
+  assert.equal(checkTests(app).length, 1);
+  mkdirSync(join(app, 'tests/e2e'), { recursive: true });
+  writeFileSync(join(app, 'tests/e2e/a.spec.mjs'), "import { designTests } from '../../kit/design.mjs';\n");
+  assert.equal(checkTests(app).length, 1, 'nur eingebunden reicht nicht');
+  writeFileSync(join(app, 'tests/e2e/b.spec.mjs'), "designTests(test, expect, ['#/']);\n");
+  assert.deepEqual(checkTests(app), []);
+});
+
+test('Hinweis auf ein altes Kit ab zwei Zwischenversionen', () => {
+  for (const [have, now, hint] of [['0.6.1', '0.12.0', true], ['0.10.1', '0.12.0\n', true], ['0.11.0', '0.12.0', false], ['0.12.0', '0.12.0', false], ['0.13.0', '0.12.0', false], ['0.12.0', '1.0.0', true], ['1.0.0', '0.12.0', false], ['0.12.0', 'kaputt', false]]) {
+    assert.equal(Boolean(behind(have, now)), hint, `${have} zu ${now}`);
+  }
+});
+
+test('Erkennungszeichen: je App anders, immer gleich, gültiges PNG', () => {
+  assert.equal(tiles('Filme').length, 4);
+  assert.equal(new Set(['Filme', 'Bibliothek', 'Habits', 'Rezepte'].map(logoSvg)).size, 4);
+  const png = iconPng('Filme', 32);
+  assert.deepEqual(png, iconPng('Filme', 32));
+  assert.deepEqual([png.toString('latin1', 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)], ['PNG', 32, 32]);
 });
 
 test('Farbpaare der Tokens erreichen 4,5:1 in Tag, Nacht und Bunt', () => {
