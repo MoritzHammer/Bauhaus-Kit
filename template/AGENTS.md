@@ -9,6 +9,12 @@ Vor jeder Änderung `kit/RULES.md` lesen. Dort stehen die festen Werte, die Navi
 - `web/app.css`, `web/js/`: Eigenes dieser App. Eine Datei je Ansicht.
 - `migrations/`: nur ergänzen, nie ändern.
 
+## Arbeitsweise
+
+- **Fehler beheben:** Zuerst mit einem Test nachstellen, der deswegen fehlschlägt. Erst dann ändern, bis er besteht. Der Test bleibt. Lässt sich der Fehler nicht im Test nachstellen, das mit Grund dazuschreiben.
+- **Ursache vor Korrektur:** Erst belegen, woher der Fehler kommt (Meldung, Log, kleinster Fall), dann dort ändern, nicht am Symptom. Hilft eine Korrektur nicht, sie zurücknehmen, statt die nächste daraufzusetzen.
+- **Fertig heißt geprüft:** „Fertig“ oder „behoben“ nur, wenn die Prüfungen unten seit der letzten Änderung gelaufen sind. Was nicht geprüft wurde, ausdrücklich nennen.
+
 ## Prüfen, vor jedem Commit
 
 ```bash
