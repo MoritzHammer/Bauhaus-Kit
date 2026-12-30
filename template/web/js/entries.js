@@ -1,6 +1,7 @@
 import { api } from '/kit/js/api.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { pending, QUEUED, sendOrKeep } from '/kit/js/outbox.js';
+import { emptyState } from '/kit/js/shapes.js';
 import { mountStars, starsText } from '/kit/js/stars.js';
 import { haptic, onLongPress, openActions } from '/kit/js/touch.js';
 import { openModal, toast } from '/kit/js/ui.js';
@@ -17,14 +18,13 @@ export async function entriesView({ root, query, signal }) {
     if (!entries) return;
     const waiting = pending('/api/entries');
     render(root, html`
-      <div class="page-head"><h1 class="section-title">Einträge</h1><span class="meta-label">${entries.length} gesamt</span></div>
+      <div class="narrow"><div class="page-head"><h1 class="section-title">Einträge</h1><span class="meta-label">${entries.length} gesamt</span></div>
       ${entries.length + waiting.length ? html`<ul class="list">${waiting.map((w) => html`
         <li class="list-row"><span class="grow list-row-title">${w.label}</span><span class="badge badge--mark">Wartet</span></li>`)}${entries.map((e) => html`
         <li><button type="button" class="list-row pressable" data-id="${e.id}" title="Eintrag bearbeiten">
           <span class="grow entry-main"><span class="list-row-title">${e.title}</span><span class="meta-label">${day(e.created_at)}</span></span>
           ${starsText(e.rating)}
-        </button></li>`)}</ul>` : html`
-        <div class="state-box"><h2 class="panel-title">Noch keine Einträge</h2><p class="body-copy">Mit „+ Eintrag“ legst du den ersten an.</p></div>`}`);
+        </button></li>`)}</ul>` : emptyState({ title: 'Noch keine Einträge', text: 'Mit „+ Eintrag“ legst du den ersten an.' })}</div>`);
     $('.list', root)?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-id]');
       if (btn) openEntry({ entry: byId(btn), onSaved: load });

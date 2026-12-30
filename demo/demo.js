@@ -10,6 +10,7 @@ import { initNotify, notifyPage } from '/kit/js/notify.js';
 import { initOutbox, sendOrKeep } from '/kit/js/outbox.js';
 import { mountReader } from '/kit/js/reader.js';
 import { startRouter } from '/kit/js/router.js';
+import { emptyState, posterShapes } from '/kit/js/shapes.js';
 import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
 import { appearanceBlocks, backupsBlock, bindSwitch, deleteAccountBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
 import { initSetup, setupBlock } from '/kit/js/setup.js';
@@ -34,7 +35,7 @@ function startView({ root, signal }) {
     <div class="page-head"><h1 class="section-title">Bausteine</h1><button type="button" class="btn btn--accent">+ Eintrag</button></div>
     <div class="stack stack--loose">
       <div class="poster-grid">${['Erstes Werk', 'Zweites Werk', 'Drittes Werk'].map((t) => html`
-        <article class="poster-card pressable"><div class="poster"><div class="poster-empty">${t}</div></div><h2 class="poster-title"><a href="#/werk">${t}</a></h2><span class="meta-label">2026</span></article>`)}</div>
+        <article class="poster-card pressable"><div class="poster">${posterShapes(t)}</div><h2 class="poster-title"><a href="#/werk">${t}</a></h2><span class="meta-label">2026</span></article>`)}</div>
       <div class="stack">${['Zahlen', 'Verlauf', 'Gerät'].map((t) => html`
         <section class="panel"><h2 class="panel-title">${t}</h2><p class="hint">Hinweis zum Abschnitt.</p><span class="badge badge--done">Erledigt</span></section>`)}</div>
     </div>`);
@@ -49,7 +50,8 @@ function startView({ root, signal }) {
 
 // Ein großes Objekt in Teilen
 function detailView({ root, query }) {
-  render(root, html`<div class="page-head"><h1 class="section-title">Erstes Werk</h1></div><div data-tabs></div>`);
+  render(root, html`<div class="page-head"><h1 class="section-title">Erstes Werk</h1></div>
+    <div class="split"><div data-tabs></div><aside class="stack" aria-label="Ergänzendes">${emptyState({ title: 'Noch keine Notizen', text: 'Halte fest, was dir auffällt.', action: html`<a class="btn btn--quiet" href="#/">Alle Werke</a>` })}</aside></div>`);
   mountTabs($('[data-tabs]', root), {
     label: 'Teile des Werks', query,
     tabs: [['ueberblick', 'Überblick'], ['verlauf', 'Verlauf'], ['notizen', 'Notizen'], ['verwaltung', 'Verwaltung']]
@@ -115,7 +117,7 @@ function statsView({ root }) {
 
 const pages = [
   { path: '/', tab: 'start', title: 'Bausteine', view: startView },
-  { path: '/werk', tab: 'start', title: 'Erstes Werk', view: detailView },
+  { path: '/werk', tab: () => 'start', title: 'Erstes Werk', view: detailView },
   { path: '/lesen', tab: 'lesen', title: 'Reader', view: readerView },
   { path: '/statistik', tab: 'statistik', title: 'Statistik', view: statsView },
   { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView({ groups: () => [

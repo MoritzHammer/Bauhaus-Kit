@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { designTests } from '../tools/design.mjs';
+import { designProblems, designTests } from '../tools/design.mjs';
 
 const has = (page, name) => page.evaluate((c) => document.documentElement.classList.contains(c), name);
 const layer = (page) => page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage);
@@ -89,6 +89,42 @@ test('Seitenleiste: Schalter, Seite und Platz für den Inhalt', async ({ page })
   await page.reload();
   await expect(bar).toBeHidden();
   await expect(page.getByRole('button', { name: 'Seitenleiste einblenden' })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Kopfzeile: Name bleibt einzeilig, Logo und Seitentitel stehen auf einer Linie', async ({ page }) => {
+  await page.goto('/');
+  for (const width of [961, 1024, 1180, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [name, title] = [await page.locator('.wordmark').boundingBox(), await page.locator('#main h1').boundingBox()];
+    expect(name.height, `${width} px`).toBeLessThan(44);
+    expect(Math.abs(name.x - title.x), `${width} px`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('Prüfung findet einen umbrochenen und einen abgeschnittenen Namen', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/');
+  const found = async (css) => {
+    await page.locator('.wordmark').evaluate((el, vars) => Object.assign(el.style, vars), css);
+    return (await designProblems(page)).filter((p) => p.includes('wordmark'));
+  };
+  expect(await found({})).toEqual([]);
+  expect(await found({ width: '60px' })).toEqual([expect.stringContaining('Abgeschnitten')]);
+  expect(await found({ width: '60px', whiteSpace: 'normal', overflowWrap: 'anywhere' })).toEqual([expect.stringContaining('Bricht um')]);
+});
+
+test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const { shapes } = await import('/kit/js/shapes.js');
+    const { render } = await import('/kit/js/dom.js');
+    const colors = (seed) => [...render(document.createElement('div'), shapes(seed, { cols: 4, rows: 3 })).querySelectorAll('[class^="shape--"]')].map((el) => el.classList[0]);
+    const all = Array.from({ length: 60 }, (_, i) => colors(`Titel ${i}`));
+    const clash = all.some((c) => c.some((v, i) => (i % 4 && v === c[i - 1]) || v === c[i - 4]));
+    return { same: String(shapes('Heat')) === String(shapes('Heat')), other: new Set(all.map(String)).size, clash, sizes: new Set(all.map((c) => c.length)).size };
+  });
+  expect(result).toEqual({ same: true, other: 60, clash: false, sizes: 1 });
+  await expect(page.locator('.poster-shapes').first()).toHaveText('Erstes Werk');
 });
 
 test('Am Handy gibt es keine Seitenleiste', async ({ page }) => {
@@ -231,6 +267,11 @@ test('Mehr: Konto oben, Gruppen der App, Abmelden zuletzt, Aktionen und Untersei
   await page.route('**/api/me', (r) => r.abort());
   await page.goto('/?neu#/mehr');
   await expect(rows).toHaveCount(4);
+});
+
+test('Hauptziel aus einer Funktion wird markiert', async ({ page }) => {
+  await page.goto('/#/werk');
+  await expect(page.locator('.nav-tab[aria-current="page"]')).toHaveText('Bausteine');
 });
 
 test('Inhalts-Tabs: Adresse, Pfeiltasten und Neuladen', async ({ page }) => {
