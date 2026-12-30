@@ -117,7 +117,7 @@ function statsView({ root }) {
 
 const pages = [
   { path: '/', tab: 'start', title: 'Bausteine', view: startView },
-  { path: '/werk', tab: 'start', title: 'Erstes Werk', view: detailView },
+  { path: '/werk', tab: () => 'start', title: 'Erstes Werk', view: detailView },
   { path: '/lesen', tab: 'lesen', title: 'Reader', view: readerView },
   { path: '/statistik', tab: 'statistik', title: 'Statistik', view: statsView },
   { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView({ groups: () => [

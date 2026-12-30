@@ -269,6 +269,11 @@ test('Mehr: Konto oben, Gruppen der App, Abmelden zuletzt, Aktionen und Untersei
   await expect(rows).toHaveCount(4);
 });
 
+test('Hauptziel aus einer Funktion wird markiert', async ({ page }) => {
+  await page.goto('/#/werk');
+  await expect(page.locator('.nav-tab[aria-current="page"]')).toHaveText('Bausteine');
+});
+
 test('Inhalts-Tabs: Adresse, Pfeiltasten und Neuladen', async ({ page }) => {
   await page.goto('/#/werk');
   await page.getByRole('tab', { name: 'Verlauf' }).click();
