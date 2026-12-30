@@ -118,7 +118,7 @@ Eine neue App bringt alles mit. Eine bestehende bekommt mit `tools/sync.mjs` nur
 2. Alle Actions auf Prüfsummen umstellen, sonst meldet zizmor sie.
 3. In `tests/e2e/app.spec.mjs` `startTests(test, expect, { ready: (page) => page.locator('…') })` aufrufen. `ready` ist ein Element, das erst da ist, wenn der Inhalt steht.
 
-`startTests` öffnet die App mit 60 ms Wartezeit je Anfrage, einmal ohne Speicher und einmal mit. Die Grenzen stehen in `LIMITS`, eigene gibt man mit `limits: { again: { ms: 1500 } }` an. Es misst auf einem Rechner, nicht auf einem Handy: Es erkennt, ob ein Start langsamer wird, sagt aber nicht, wie lange er am iPhone dauert.
+`startTests` öffnet die App mit 60 ms Wartezeit je Anfrage, einmal ohne Speicher und einmal mit. Die Grenzen stehen in `LIMITS`, eigene gibt man mit `limits: { again: { ms: 1500 } }` an. Dazu spielt es eine neue Version und eine abgelaufene Anmeldung vor. Lehnt der Proxy `/api` dann mit 401 ab, statt umzuleiten, gibt man `apiExpired: 401` an. Es misst auf einem Rechner, nicht auf einem Handy: Es erkennt, ob ein Start langsamer wird, sagt aber nicht, wie lange er am iPhone dauert.
 
 Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 
@@ -132,6 +132,14 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.11 auf 0.12
+
+Die App startet aus dem Speicher statt vom Server. Nach einem Update zeigt das erste Öffnen noch die alte Version, das nächste die neue.
+
+- Der Server liefert die Web-Dateien mit `bauhaus_kit::assets::serve`. Es hängt die Version an jede Adresse, und ohne sie speichert der Service Worker nichts.
+- Wer `initShell` nicht nutzt, ruft `initLogin` aus `login.js` auf. Ein eigenes „Neu anmelden“ ruft `login()` auf, denn ein Neuladen kommt aus dem Speicher und erreicht die Anmeldeseite nicht.
+- `startTests` verlangt beim Wiederöffnen höchstens 1000 ms und 20 Anfragen.
 
 ### Von 0.9 auf 0.10
 
