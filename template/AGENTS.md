@@ -17,6 +17,8 @@ cargo test
 (cd tests/e2e && npm ci && npm test)
 ```
 
+Die Browser-Tests messen auch die Startzeit (`startTests`). Über der Grenze: erst die Ursache suchen, eine weitere Grenze nur mit Grund hier in der Datei. In der CI prüft zusätzlich cargo-deny die Abhängigkeiten und zizmor die GitHub-Abläufe.
+
 Lokal starten: `AUTH_MODE=none DATA_DIR=./data cargo run`, dann http://127.0.0.1:8080.
 
 ## Neue Ansicht

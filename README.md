@@ -109,6 +109,18 @@ notify.send(user_id, notice).await?;
 
 `once` verhindert, dass dieselbe Sache zweimal kommt, auch nach einem Neustart. In der Ruhezeit wartet die Meldung bis zum Ende, mit `skip_when_quiet` entfällt sie.
 
+### Prüfungen für Sicherheit und Startzeit
+
+Eine neue App bringt alles mit. Eine bestehende bekommt mit `tools/sync.mjs` nur `kit/deny.toml` und `kit/start.mjs`, der Rest kommt von Hand dazu:
+
+1. Den Job `sicherheit` aus `template/_github/workflows/ci.yml` in die eigene `ci.yml` übernehmen und `template/_github/dependabot.yml` nach `.github/`.
+2. Alle Actions auf Prüfsummen umstellen, sonst meldet zizmor sie.
+3. In `tests/e2e/app.spec.mjs` `startTests(test, expect, { ready: (page) => page.locator('…') })` aufrufen. `ready` ist ein Element, das erst da ist, wenn der Inhalt steht.
+
+`startTests` öffnet die App mit 60 ms Wartezeit je Anfrage, einmal ohne Speicher und einmal mit. Die Grenzen stehen in `LIMITS`, eigene gibt man mit `limits: { again: { ms: 1500 } }` an. Es misst auf einem Rechner, nicht auf einem Handy: Es erkennt, ob ein Start langsamer wird, sagt aber nicht, wie lange er am iPhone dauert.
+
+Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
+
 ### Umgebungsvariablen
 
 | Name | Wofür | Ohne Angabe |
@@ -119,6 +131,10 @@ notify.send(user_id, notice).await?;
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.9 auf 0.10
+
+Nichts zu ändern. Die neuen Prüfungen gelten in einer bestehenden App erst, wenn sie wie oben eingebaut sind.
 
 ### Von 0.8 auf 0.9
 

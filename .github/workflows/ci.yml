@@ -2,19 +2,45 @@ name: Kit prüfen
 on:
   push: { branches: [main] }
   pull_request:
+  # Neue Lücken werden auch bekannt, wenn sich hier nichts ändert.
+  schedule: [{ cron: '23 5 * * 1' }]
 permissions: { contents: read }
+# Actions stehen mit Prüfsumme da, damit niemand sie nachträglich austauschen kann. Dependabot hält sie aktuell.
+# new-app.mjs übernimmt die Fassungen von hier in jede neue App.
 jobs:
+  sicherheit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - name: Abhängigkeiten
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: rust/Cargo.toml
+          arguments: --all-features --config rust/deny.toml
+          command-arguments: advisories bans sources
+      - name: GitHub-Abläufe
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          inputs: .github template/_github/workflows/ci.yml
+          advanced-security: false
+
   pruefen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with: { node-version: 24, package-manager-cache: false }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: rust }
       - run: node --test tools/check.test.mjs
       - name: Hugo-Beispiel bauen und prüfen
         run: |
-          curl -sL https://github.com/gohugoio/hugo/releases/download/v0.140.2/hugo_0.140.2_linux-amd64.tar.gz | tar xz -C /tmp hugo
+          curl -sfL -o /tmp/hugo.tar.gz https://github.com/gohugoio/hugo/releases/download/v0.140.2/hugo_0.140.2_linux-amd64.tar.gz
+          echo "881e93e785b6bb27dc34a25c1737a5f84697255f91187760960a879ced584443  /tmp/hugo.tar.gz" | sha256sum --check
+          tar xzf /tmp/hugo.tar.gz -C /tmp hugo
           cp -r hugo/example /tmp/site && node tools/sync-hugo.mjs /tmp/site
           cd /tmp/site && node themes/bauhaus-kit/check.mjs . && /tmp/hugo --minify
       - run: cargo test --locked --all-features

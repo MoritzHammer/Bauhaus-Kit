@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
+import { startTests } from '../../kit/start.mjs';
 
 const TRICKY = '<img src=x onerror=alert(1)> Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
 
@@ -240,3 +241,5 @@ test('Einstellungen: alle Pflichtseiten, Version und Sicherungen kommen vom Serv
 });
 
 designTests(test, expect, ['#/', '#/suche', '#/suche?q=e', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht']);
+
+startTests(test, expect, { ready: (page) => page.locator('.list-row, #view-root .panel-title') });

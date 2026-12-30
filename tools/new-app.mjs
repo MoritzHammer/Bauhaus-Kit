@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { walk } from './check.mjs';
 import { sync } from './sync.mjs';
 
+const ACTION = /uses: ([\w./-]+)@(\S+ # \S+)/g;
+const actionPins = (text) => new Map([...text.matchAll(ACTION)].map((m) => [m[1], m[2]]));
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [dir, slug, title] = process.argv.slice(2);
 try {
@@ -21,6 +23,10 @@ try {
     cpSync(join(KIT, 'template', from), join(app, to), { recursive: true });
   }
   for (const f of ['_gitignore', '_dockerignore', '_env.example', '_github']) rmSync(join(app, f), { recursive: true });
+  // Dependabot aktualisiert nur die Actions des Kits, darum bekommt die App dessen Fassungen.
+  const ci = join(app, '.github/workflows/ci.yml');
+  const pins = actionPins(readFileSync(join(KIT, '.github/workflows/ci.yml'), 'utf8'));
+  writeFileSync(ci, readFileSync(ci, 'utf8').replace(ACTION, (line, name) => (pins.has(name) ? `uses: ${name}@${pins.get(name)}` : line)));
   for (const file of walk(app)) {
     if (!/\.(rs|toml|js|mjs|json|html|css|md|yml|webmanifest|example)$|Dockerfile$/.test(file)) continue;
     const text = readFileSync(file, 'utf8');
