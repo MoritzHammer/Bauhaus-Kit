@@ -62,7 +62,7 @@ export function startTests(test, expect, { ready, path = '/', limits = {} }) {
     try {
       // Dreimal, und der schnellste Lauf zählt: Ein ausgelasteter Rechner macht nur langsamer, nie schneller.
       for (let i = 0; i < 3; i++) {
-        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
         for (const kind of ['first', 'again']) runs[kind].push(await start(context, proxy, path, ready));
         await context.close();
       }
