@@ -93,3 +93,13 @@ test('Hugo-Seite ohne Menü baut', async () => {
   syncHugo(site);
   execFileSync('hugo', ['--quiet'], { cwd: site });
 });
+
+test('GitHub-Abläufe: jede Action mit Prüfsumme, Vorlage nur mit Actions, die das Kit kennt', () => {
+  const uses = (path) => [...readFileSync(new URL(path, import.meta.url), 'utf8').matchAll(/uses: (\S+?)@(.+)/g)].map((m) => [m[1], m[2]]);
+  const kit = new Map(uses('../.github/workflows/ci.yml'));
+  const template = uses('../template/_github/workflows/ci.yml');
+  assert.ok(kit.size >= 5 && template.length >= 5);
+  for (const [name, version] of [...kit, ...template]) assert.match(version, /^[0-9a-f]{40} # v\d/, name);
+  // new-app.mjs setzt die Fassungen des Kits ein, dafür muss jede Action der Vorlage auch hier vorkommen.
+  for (const [name] of template) assert.ok(kit.has(name), `${name} fehlt in der ci.yml des Kits`);
+});
