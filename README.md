@@ -53,6 +53,7 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Formen | schon in `components.css` | `emptyState({ title, text, action })` für leere Seiten, `posterShapes(titel)` in `.poster` für fehlende Bilder, `shapes(text, { cols, rows })` für beides selbst gebaut | nichts |
 | Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, items }, { signal })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Gelb bei `rating` 10 | nichts |
 | Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
+| Regal als Poster | `shelf.css` | in `sharesView` schon dabei („Als Poster“), sonst `openPoster(daten)` aus `shelf-poster.js` mit denselben Daten wie `mountShelf`: PDF in 300 dpi oder Bild, DIN A4 bis A1, Rahmengrößen und eigene Maße | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
 Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
@@ -162,6 +163,10 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.15 auf 0.16
+
+Nichts zu ändern. In „Regale teilen“ erscheint der Knopf „Als Poster“.
 
 ### Von 0.14 auf 0.15
 

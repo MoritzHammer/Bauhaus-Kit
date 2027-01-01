@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../tools/design.mjs';
 
@@ -609,6 +610,76 @@ test('Regale teilen: auswählen, Vorschau, Link erzeugen, zurückziehen', async 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Nicht mehr teilen' }).click();
   await expect(page.getByText('Das siehst nur du.')).toBeVisible();
   expect(sent).toEqual(['POST /api/shares {"what":"jahr/2026"}', 'DELETE /api/shares/9']);
+});
+
+test('Regal als Poster: Format, Ausrichtung und Papier wählbar, PDF in genauer Größe, Bild', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.route('**/api/shares/vorschau?*', async (r) => { const { FILMS } = await import('./shelf-data.js'); await r.fulfill({ json: FILMS }); });
+  await page.goto('/#/teilen?was=tag/1');
+  await page.getByRole('button', { name: 'Als Poster' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Als Poster' });
+  const sheet = dialog.getByRole('img', { name: 'Vorschau des Posters' });
+  const ratio = async () => { await expect(sheet).toBeVisible(); return sheet.evaluate((el) => el.naturalHeight / el.naturalWidth); };
+  const saved = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Poster sichern' }).click()]);
+    await expect(dialog.getByRole('button', { name: 'Poster sichern' })).toBeEnabled();
+    return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+  };
+  await dialog.getByLabel('Format').selectOption('50x70');
+  await expect.poll(ratio).toBeCloseTo(1.4, 1);
+  await dialog.getByRole('button', { name: 'Querformat' }).click();
+  await expect.poll(ratio).toBeCloseTo(5 / 7, 1);
+  const pdf = await saved();
+  expect(pdf.name).toBe('poster-lieblingsfilme.pdf');
+  const text = pdf.bytes.toString('latin1');
+  expect(text).toContain('/MediaBox [0 0 1984.25 1417.32]');
+  // Die Tabelle am Ende zeigt auf den Anfang jedes Objekts, sonst gilt die Datei als beschädigt.
+  const at = Number(text.match(/startxref\n(\d+)/)[1]);
+  expect(text.slice(at, at + 4)).toBe('xref');
+  const offsets = [...text.slice(at).matchAll(/(\d{10}) 00000 n/g)].map((m) => Number(m[1]));
+  expect(offsets.map((o, i) => text.startsWith(`${i + 1} 0 obj`, o))).toEqual(offsets.map(() => true));
+
+  await dialog.getByLabel('Format').selectOption('own');
+  await dialog.getByLabel('Breite in cm').fill('5');
+  await expect(dialog.getByText('gehen von 10 bis 150 cm')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Poster sichern' })).toBeDisabled();
+  await dialog.getByLabel('Breite in cm').fill('20');
+  await dialog.getByLabel('Höhe in cm').fill('20');
+  await dialog.getByRole('button', { name: 'Dunkel' }).click();
+  await dialog.getByRole('button', { name: 'Bild' }).click();
+  await expect.poll(ratio).toBeCloseTo(1, 1);
+  const jpg = await saved();
+  expect([jpg.name, jpg.bytes[0], jpg.bytes[1]]).toEqual(['poster-lieblingsfilme.jpg', 0xff, 0xd8]);
+  // Die Wahl gilt auch beim nächsten Mal, und Escape schließt nach dem Sichern.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Als Poster' }).click();
+  await expect(dialog.getByLabel('Breite in cm')).toHaveValue('20');
+  expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
+test('Regal als Poster: jede Menge passt auf jedes Blatt', async ({ page }) => {
+  await page.goto('/#/regal');
+  const bad = await page.evaluate(async () => {
+    const { posterSvg } = await import('/kit/js/shelf-poster.js');
+    const out = [];
+    for (const n of [1, 2, 7, 40, 300]) for (const look of ['book', 'dvd']) for (const [width, height] of [[21, 29.7], [70, 50], [20, 20], [10, 150], [150, 10]]) {
+      const items = Array.from({ length: n }, (_, i) => ({ title: `Werk <${i}> & ein langer Titel`, size: 90 + i, rating: (i % 10) + 1 }));
+      const svg = posterSvg({ title: 'Ein Regal mit einem ziemlich langen Namen', owner: 'Erika', mark: '2026', look, items }, { width, height });
+      const host = document.createElement('div');
+      host.innerHTML = svg.text;
+      document.body.append(host);
+      const [sheet, rule] = [host.querySelector('.sheet-paper').getBBox(), host.querySelectorAll('.sheet-rule')];
+      const shelf = host.querySelector('svg > g').getBoundingClientRect();
+      const [top, bottom, all] = [rule[0].getBoundingClientRect(), rule[1].getBoundingClientRect(), host.querySelector('.sheet-paper').getBoundingClientRect()];
+      const inside = shelf.top >= top.bottom - 1 && shelf.bottom <= bottom.top + 1 && shelf.left >= all.left && shelf.right <= all.right;
+      if (!inside || host.querySelectorAll('.spine').length !== n || Math.abs(sheet.height / sheet.width - height / width) > 0.01) out.push([n, look, width, height]);
+      if (new DOMParser().parseFromString(svg.text, 'image/svg+xml').querySelector('parsererror')) out.push('kein gültiges SVG');
+      host.remove();
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
 });
 
 const views = ['#/', '#/werk', '#/statistik', '#/regal', '#/regal/filme', '#/teilen', '#/teilen?was=jahr/2026', 'ext/regal/beispiel', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
