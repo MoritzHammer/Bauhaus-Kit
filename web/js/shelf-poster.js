@@ -90,10 +90,13 @@ export function posterSvg(data, { width, height, night = false, sort = '', safe 
   const y = from + (to - from - drawing.height) / 2;
   const facts = shelfTotals(items);
   const rated = items.some((i) => i.rating);
-  const small = 2.3 * u;
+  const legend = rated ? `Ein Punkt ist ein Stern${items.some((i) => i.rating === 10) ? ', Gelb sind fünf' : ''}` : '';
+  // Beides steht in einer Zeile. Ein gemischtes Regal hat viele Zahlen, dann wird die Schrift kleiner.
+  ctx.font = `600 ${2.3 * u}px "Instrument Sans", sans-serif`;
+  const small = 2.3 * u * Math.min(1, (w - 2 * m - 4 * u) / ctx.measureText(facts + legend).width);
   const spines = html`<g transform="translate(${px(left)} ${px(y)})">${drawing.content(part === 'sheet' ? new Set() : part)}</g>`;
   const foot = part ? '' : html`<text class="sheet-small" x="${px(m)}" y="${px(h - pad)}" font-size="${px(small)}">${facts}</text>
-    ${rated ? html`<text class="sheet-small" x="${px(w - m)}" y="${px(h - pad)}" font-size="${px(small)}" text-anchor="end">Ein Punkt ist ein Stern${items.some((i) => i.rating === 10) ? ', Gelb sind fünf' : ''}</text>` : ''}`;
+    ${rated ? html`<text class="sheet-small" x="${px(w - m)}" y="${px(h - pad)}" font-size="${px(small)}" text-anchor="end">${legend}</text>` : ''}`;
   const body = part && part !== 'sheet' ? spines : html`<rect class="sheet-paper" width="${px(w)}" height="${px(h)}"/>
     ${owner ? html`<text class="sheet-owner" x="${px(m)}" y="${px(pad + 4.5 * u)}" font-size="${px(6 * u)}">${owner}</text>` : ''}
     ${head.lines.map((line, i) => html`<text class="sheet-title" x="${px(m)}" y="${px(top - 3 * u - (head.lines.length - 1 - i) * head.size * 0.95)}" font-size="${px(head.size)}">${line}</text>`)}

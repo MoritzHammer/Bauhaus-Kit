@@ -136,7 +136,6 @@ test('Diagramme: keine rote Farbe, gleiche Werte ohne Balken', async ({ page }) 
   await page.goto('/');
   const got = await page.evaluate(async () => {
     const { barList } = await import('/kit/js/charts.js');
-    const { render } = await import('/kit/js/dom.js');
     const tracks = (values) => render(document.createElement('div'), barList({ title: 'x', data: values.map((value) => ({ label: 'a', value })) })).querySelectorAll('.bar-track').length;
     let error = '';
     try { barList({ title: 'x', tone: 'red', data: [{ label: 'a', value: 1 }] }); } catch (err) { error = err.message; }
@@ -149,7 +148,6 @@ test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', a
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const { shapes } = await import('/kit/js/shapes.js');
-    const { render } = await import('/kit/js/dom.js');
     const colors = (seed) => [...render(document.createElement('div'), shapes(seed, { cols: 4, rows: 3 })).querySelectorAll('[class^="shape--"]')].map((el) => el.classList[0]);
     const all = Array.from({ length: 60 }, (_, i) => colors(`Titel ${i}`));
     const clash = all.some((c) => c.some((v, i) => (i % 4 && v === c[i - 1]) || v === c[i - 4]));
@@ -852,6 +850,21 @@ test('Regal als Poster: Format, Ausrichtung und Papier wählbar, PDF in genauer 
   await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
   await expect(dialog.getByLabel('Breite in cm')).toHaveValue('20');
   expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
+test('Gemischtes Regal als Story: Zahlen und Zeichenerklärung stoßen nicht aneinander', async ({ page }) => {
+  await page.goto('/ext/regal/jahr');
+  await expect(page.locator('.spine').first()).toBeVisible();
+  const gap = await page.evaluate(async () => {
+    const { posterSvg } = await import('/kit/js/shelf-poster.js');
+    const data = { title: 'Mein Jahr', mark: '2026', look: 'mixed', owner: 'Mo', items: Array.from({ length: 24 }, (_, i) => ({ id: String(i), title: `Werk ${i}`, by: '', size: 480, rating: 10, unit: i % 2 ? 'Minuten' : 'Seiten', nouns: i % 2 ? ['Titel', 'Titel'] : ['Buch', 'Bücher'], look: i % 2 ? 'dvd' : 'book' })) };
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.innerHTML = posterSvg(data, { width: 1080, height: 1920, safe: 0.13 }).text;
+    const [facts, legend] = [...host.querySelectorAll('.sheet-small')].map((el) => el.getBBox());
+    return legend.x - facts.x - facts.width;
+  });
+  expect(gap).toBeGreaterThan(10);
 });
 
 test('Regal als Story: Bild mit 1080 × 1920 Punkten, in der Reihenfolge der Vorschau', async ({ page }) => {
