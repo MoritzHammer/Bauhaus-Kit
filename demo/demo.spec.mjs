@@ -541,6 +541,23 @@ test('Regal: Nachbarn in verschiedenen Farben, fünf Sterne nie auf Gelb, Reihen
   expect(got).toEqual({ clash: false, best: 0, flat: [1, 2, 3, 17, 240].map((n) => [true, true, n]) });
 });
 
+test('Regal mit Filmen: DVD-Hüllen gleich breit, Staffeln als breite Box, jede wählbar', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/#/regal/filme');
+  await expect(page.locator('.spine--dvd')).toHaveCount(16);
+  const width = (name) => page.getByRole('option', { name }).locator('.spine-front').evaluate((el) => el.width.baseVal.value);
+  expect(await width(/^Metropolis,/)).toBe(await width(/^Lola rennt,/));
+  expect(await width(/^Babylon Berlin S1,/)).toBeGreaterThan(await width(/^Metropolis,/));
+  await expect(page.getByText('Breite: Minuten')).toHaveCount(0);
+  await expect(page.locator('.spine-pages, .spine-ribbon')).toHaveCount(0);
+  await expect(page.locator('.spine--yellow .spine-sticker')).toHaveCount(0);
+  for (const name of ['Playtime', 'Dekalog']) {
+    await page.getByRole('option', { name: new RegExp(`^${name},`) }).locator('.spine-front').click({ force: true });
+    await expect(picked(page)).toHaveText(name);
+  }
+  expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
 test('Regal: gewähltes Werk bleibt am Handy sichtbar, große Regale auf Wunsch ganz', async ({ page }) => {
   await page.setViewportSize(phone);
   await page.route('**/daten', (r) => r.fulfill({ json: { title: 'Alles', items: Array.from({ length: 300 }, (_, i) => ({ id: `${i}`, title: `<b>Werk ${i}</b>` })) } }));

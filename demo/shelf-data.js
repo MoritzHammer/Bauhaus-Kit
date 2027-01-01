@@ -35,7 +35,7 @@ const books = list([
   ['Malina', 'Ingeborg Bachmann', 368, 7],
 ]);
 export const BOOKS = { owner: 'Erika Beispiel', title: 'Gelesen', mark: '2026', unit: 'Seiten', nouns: ['Buch', 'Bücher'], items: [...books, ...books.map((b) => ({ ...b, id: `${b.id}b`, title: `${b.title} II` }))] };
-export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', unit: 'Minuten', nouns: ['Film', 'Filme'], items: list([
+export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: 'dvd', unit: 'Minuten', nouns: ['Film', 'Filme'], items: list([
   ['Metropolis', 'Fritz Lang', 153, 9],
   ['Der blaue Engel', 'Josef von Sternberg', 108, 7],
   ['M', 'Fritz Lang', 117, 10],
@@ -50,4 +50,6 @@ export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', unit: '
   ['Das Boot', 'Wolfgang Petersen', 149, 6],
   ['Good Bye, Lenin!', 'Wolfgang Becker', 121, null],
   ['Paris, Texas', 'Wim Wenders', 147, 9],
+  ['Babylon Berlin S1', 'Tom Tykwer', 360, 10],
+  ['Dekalog', 'Krzysztof Kieślowski', 572, 9],
 ]).map((f) => ({ ...f, href: '#/werk' })) };
