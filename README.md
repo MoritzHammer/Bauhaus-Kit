@@ -121,7 +121,7 @@ let api = api.merge(shares.routes());
 - `load` läuft mit dem Nutzer, dem der Link gehört, und filtert wie jede andere Abfrage nach ihm.
 - Bilder müssen ohne Anmeldung erreichbar sein: aus `img_sources` oder über eine eigene Route, die mit `Ext::open` dazukommt.
 - Styles und Skripte der Seite liegen unter `/kit/`. Am Proxy braucht es dafür neben `^/ext/.*$` auch `^/kit/.*$` als Ausnahme. Dort liegt nur der öffentliche Code des Kits.
-- `tone` je Werk ist die Farbe seines Covers: `bauhaus_kit::tone::tone(&bild)` (Merkmal `images`) liefert sie aus einer kleinen Fassung. Einmal berechnen und speichern, nicht bei jedem Aufruf. Ohne `tone` wählt das Regal selbst.
+- `tone` je Werk ist die Farbe seines Covers: `bauhaus_kit::tone::of_bytes(&datei)` (Merkmal `images`) liefert sie aus einer kleinen Fassung. Einmal berechnen und speichern, nicht bei jedem Aufruf. Ohne `tone` wählt das Regal selbst.
 - `review` nur bei einem Jahr setzen: `Review { months, favorite }`. Dickstes Werk, häufigster Name und Bestbewertetes ergeben sich im Browser.
 - Besucher können etwas empfehlen, ohne sich anzumelden. Neue Links nehmen Empfehlungen an, der Nutzer schaltet das in der Vorschau ab. Sie stehen unter „Regale teilen“, `tipHref(tip)` gibt dort einen Knopf „Suchen“ dazu.
 - Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit. Empfehlungen nimmt sie unter `<Seite>/vorschlag` an, wenn die Daten `tips: true` enthalten.

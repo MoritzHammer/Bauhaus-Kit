@@ -73,7 +73,7 @@ pub struct ShelfItem {
     /// Adresse des Bildes. Sie muss ohne Anmeldung erreichbar sein, also aus `img_sources` oder unter `/ext`.
     pub cover: Option<String>,
     pub note: Option<String>,
-    /// Farbe des Covers aus `tone::tone`. Ohne Angabe wählt das Regal selbst eine.
+    /// Farbe des Covers aus `tone::of_bytes`. Ohne Angabe wählt das Regal selbst eine.
     pub tone: Option<&'static str>,
 }
 

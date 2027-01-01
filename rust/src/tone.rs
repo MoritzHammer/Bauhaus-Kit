@@ -2,10 +2,26 @@
 //!
 //! Gelb fehlt, weil es im Regal fünf Sterne bedeutet. Die Datei hängt nur an `image`, auch Apps ohne dieses Crate nutzen sie.
 
-use image::{imageops::FilterType, DynamicImage};
+use std::io::Cursor;
+
+use image::{imageops::FilterType, DynamicImage, ImageReader, Limits};
+
+/// Größere Bilder braucht ein Rücken nicht. Die Grenze hält eine gebaute Datei vom Arbeitsspeicher fern.
+const MAX_SIDE: u32 = 6000;
+
+/// Farbe eines Bildes als Datei. `None`, wenn es sich nicht lesen lässt.
+pub fn of_bytes(bytes: &[u8]) -> Option<&'static str> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    limits.max_alloc = Some(128 << 20);
+    reader.limits(limits);
+    reader.decode().ok().map(|image| tone(&image))
+}
 
 /// `red`, `green`, `blue`, `ink` oder `paper`, wie `tone` in `shelf.js`.
-pub fn tone(image: &DynamicImage) -> &'static str {
+fn tone(image: &DynamicImage) -> &'static str {
     let small = image.resize_exact(24, 36, FilterType::Triangle).to_rgb8();
     let [mut red, mut green, mut blue, mut ink, mut paper] = [0.0_f32; 5];
     for pixel in small.pixels() {
@@ -64,5 +80,8 @@ mod tests {
         }
         // Rot auf Schwarz wird rot, wenn es genug Fläche hat, ein Rest von einem Viertel auf Blau ändert nichts.
         assert_eq!(cover([20, 60, 160], [245, 245, 245]), "blue");
+        let mut file = Cursor::new(Vec::new());
+        RgbImage::from_pixel(60, 90, Rgb([20, 60, 160])).write_to(&mut file, image::ImageFormat::Png).unwrap();
+        assert_eq!((of_bytes(file.get_ref()), of_bytes(b"kein Bild")), (Some("blue"), None));
     }
 }
