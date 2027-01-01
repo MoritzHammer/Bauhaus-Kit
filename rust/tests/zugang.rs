@@ -404,6 +404,17 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
         assert_eq!(call_ext(&app, None, "POST", &send, tip("Alien", "")).await.0, left);
     }
 
+    // Ein zweites Regal: nur als saubere Adresse, nur vom Besitzer. Empfehlungen bleiben davon unberührt.
+    let pair = |url: &str| Some(json!({ "partner": url, "mode": "vergleich" }));
+    assert_eq!(call(&app, "anna", "PUT", &own, pair("https://a.de; script-src */x")).await.0, 400);
+    assert_eq!(call(&app, "ben", "PUT", &own, pair("https://a.de/s/r/x")).await.0, 404);
+    assert_eq!(call(&app, "anna", "PUT", &own, pair("https://a.de/s/r/x?ordnung=farbe")).await.0, 204);
+    let shown = call_ext(&app, None, "GET", &data, None).await.1;
+    assert_eq!((&shown["partner"], &shown["tips"]), (&json!({ "url": "https://a.de/s/r/x", "mode": "vergleich" }), &json!(true)));
+    assert_eq!(call(&app, "anna", "PUT", &own, Some(json!({ "partner": "" }))).await.0, 204);
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["partner"], Value::Null);
+    assert_eq!(call_ext(&app, None, "GET", &format!("{path}/einbetten"), None).await.0, 200);
+
     // In der Datenbank steht der Link nicht lesbar.
     let token = path.rsplit('/').next().unwrap();
     let plain: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM kit_shares WHERE hash = ?1 OR sealed LIKE '%' || ?1 || '%'").bind(token).fetch_one(&kit.db).await.unwrap();

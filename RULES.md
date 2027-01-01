@@ -72,6 +72,9 @@ Nur aus `charts.js`, keine Bibliothek. Die Einheit steht im Titel oder an der Za
 - Bücher sind verschieden hoch, jedes immer gleich. Hüllen sind alle gleich hoch.
 - Die Reihenfolge wählt jeder Betrachter. Der verschickte Link behält die des Besitzers.
 - Der Jahresrückblick steht nur unter einem Jahr, nie unter einer anderen Auswahl.
+- Stehen Bücher und Filme in einem Regal, behält jedes seine Gestalt und seine Einheit. Seiten und Minuten werden nie zusammengezählt.
+- Im Vergleich steht Gelb für das, wofür beide fünf Sterne geben.
+- Was auf einem Wunschregal reserviert ist, zeigt die Seite erst nach einer Rückfrage.
 - Öffentlich wird ein Regal erst nach der Vorschau und mit einem eigenen Schritt.
 
 ### Handy-Gefühl

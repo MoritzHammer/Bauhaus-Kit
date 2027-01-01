@@ -34,7 +34,7 @@ const books = list([
   ['Die Wand', 'Marlen Haushofer', 288, 10],
   ['Malina', 'Ingeborg Bachmann', 368, 7],
 ]);
-export const BOOKS = { owner: 'Erika Beispiel', title: 'Gelesen', mark: '2026', unit: 'Seiten', nouns: ['Buch', 'Bücher'], order: 'Lesedatum', review: { months: [1900, 2400, 1250, 3100, 2200, 1750, 4200, 3900, 2100, 1600, 2800, 3300], favorite: '1' }, tips: true, items: [...books, ...books.map((b) => ({ ...b, id: `${b.id}b`, title: `${b.title} II` }))] };
+export const BOOKS = { owner: 'Erika Beispiel', title: 'Gelesen', mark: '2026', unit: 'Seiten', nouns: ['Buch', 'Bücher'], order: 'Lesedatum', review: { months: [1900, 2400, 1250, 3100, 2200, 1750, 4200, 3900, 2100, 1600, 2800, 3300], favorite: '1' }, tips: true, items: [...books, ...books.map((b) => ({ ...b, id: `${b.id}b`, title: `${b.title} II` }))].map((b, i) => ({ ...b, month: 1 + Math.floor((i * 12) / 64) })) };
 export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: 'dvd', unit: 'Minuten', nouns: ['Film', 'Filme'], order: 'Datum gesehen', items: list([
   ['Metropolis', 'Fritz Lang', 153, 9],
   ['Der blaue Engel', 'Josef von Sternberg', 108, 7],
@@ -53,3 +53,7 @@ export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: '
   ['Babylon Berlin S1', 'Tom Tykwer', 360, 10],
   ['Dekalog', 'Krzysztof Kieślowski', 572, 9],
 ]).map((f) => ({ ...f, href: '#/werk' })) };
+// Öffentliche Seiten für den Vergleich und das gemischte Regal.
+export const YEAR_FILMS = { ...FILMS, title: 'Gesehen', mark: '2026', order: 'Datum gesehen', review: { favorite: '2' }, items: FILMS.items.map(({ href, ...f }, i) => ({ ...f, month: 1 + Math.floor((i * 12) / 16) })) };
+export const FRIEND = { ...BOOKS, owner: 'Uli', tips: false, items: [...BOOKS.items.slice(0, 9).map((b, i) => ({ ...b, rating: i % 3 ? b.rating : 3 })), { id: 'x', title: 'Herkunft', by: 'Saša Stanišić', size: 368, rating: 9, month: 3 }, { id: 'y', title: 'Tschick', by: 'Wolfgang Herrndorf', size: 254, rating: 8, month: 8 }] };
+export const WISHES = { ...BOOKS, title: 'Wunschliste', mark: '', order: 'Autor', review: null, tips: false, gifts: true, items: BOOKS.items.slice(3, 15).map(({ month, rating, ...b }) => b) };

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOOKS } from './shelf-data.js';
+import { BOOKS, FRIEND, WISHES, YEAR_FILMS } from './shelf-data.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const KIT = fileURLToPath(new URL('../web/', import.meta.url));
@@ -48,10 +48,16 @@ const API = {
 };
 
 // Öffentliche Seite wie von rust/src/share.rs.
-API['/ext/regal/beispiel/daten'] = BOOKS;
 API['/api/shares/vorschau'] = BOOKS;
 API['/ext/regal/beispiel/vorschlag'] = {};
-API['/api/shares'] = [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', created_at: 1798300000, tips: true }];
+API['/api/shares'] = [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', created_at: 1798300000, tips: true, partner: null }];
+// Dieselben Seiten wie am echten Server: gemischt, im Vergleich und als Wunschliste.
+const pages = (host) => ({
+  beispiel: BOOKS, filme: YEAR_FILMS, uli: FRIEND, wunsch: WISHES,
+  jahr: { ...BOOKS, partner: { url: `http://${host}/ext/regal/filme`, mode: 'eins' } },
+  freund: { ...BOOKS, partner: { url: `http://${host}/ext/regal/uli`, mode: 'vergleich' } },
+});
+API['/ext/regal/wunsch/geschenke'] = { reserved: ['4'], token: 'geheim' };
 API['/api/shares/tipps'] = [{ id: 7, title: 'Der Vorleser', name: 'Uli', message: 'Habe ich an einem Abend gelesen.', created_at: 1798300000 }];
 const SHARE = (await readFile(new URL('../rust/src/share.html', import.meta.url), 'utf8')).replaceAll('{{title}}', 'Gelesen 2026').replace('{{text}}', '64 Bücher');
 const HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
@@ -59,7 +65,9 @@ const HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nos
 createServer(async (req, res) => {
   try {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    if (/^\/ext\/regal\/[\w-]+$/.test(path)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS }).end(SHARE); return; }
+    const [, shelf, rest] = path.match(/^\/ext\/regal\/([\w-]+)(\/daten|\/einbetten)?$/) ?? [];
+    if (rest === '/daten') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(pages(req.headers.host)[shelf] ?? BOOKS)); return; }
+    if (shelf) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS }).end(SHARE.replaceAll('{{script}}', rest ? 'shelf-embed' : 'shelf-page')); return; }
     if (API[path]) { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(API[path])); return; }
     const [root, rel] = path.startsWith(`${sep}kit${sep}`) ? [KIT, path.slice(5)] : [HERE, path === sep ? 'index.html' : path];
     const body = await readFile(join(root, rel));

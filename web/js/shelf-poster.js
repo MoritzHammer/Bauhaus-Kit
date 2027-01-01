@@ -1,7 +1,7 @@
 // Regal als Poster: Format wählen, Vorschau ansehen, als PDF oder Bild sichern. Alles entsteht im Browser, nichts geht an den Server.
 // Gezeichnet wird ein SVG mit den Farben und Schriften des Kits, daraus die Druckdatei in voller Größe.
 import { $, html, render } from './dom.js';
-import { shelfDrawing, shelfFonts, shelfItems, shelfSorts } from './shelf.js';
+import { shelfDrawing, shelfFonts, shelfItems, shelfSorts, shelfTotals } from './shelf.js';
 import { openModal, toast } from './ui.js';
 
 const KEY = 'mh_poster';
@@ -11,7 +11,7 @@ const FORMATS = {
   '30x40': ['30 × 40 cm', 30, 40], '40x50': ['40 × 50 cm', 40, 50], '50x70': ['50 × 70 cm', 50, 70], '60x90': ['60 × 90 cm', 60, 90],
 };
 // Hochformat für Storys: feste Bildpunkte, oben und unten frei, weil dort die Knöpfe der App liegen.
-const STORY = { width: 1080, height: 1920, safe: 0.13 };
+export const STORY = { width: 1080, height: 1920, safe: 0.13 };
 const [MIN_CM, MAX_CM] = [10, 150];
 const DPI = 300;
 const MAX_PIXELS = 60e6; // So fein wird die Druckdatei höchstens, bei sehr großen Formaten sinkt dafür die Auflösung.
@@ -23,7 +23,7 @@ const px = (n) => Math.round(n * 100) / 100;
 
 let assets = null;
 /** Ein SVG als Bild lädt nichts nach, deshalb stecken Farben, Regeln und Schriften darin. */
-async function styles() {
+export async function posterStyles() {
   const css = (await Promise.all(['tokens', 'shelf'].map(async (name) => {
     const res = await fetch(new URL(`../css/${name}.css`, import.meta.url));
     if (!res.ok) throw new Error('Die Vorlage für das Poster lädt nicht.');
@@ -55,11 +55,14 @@ function heading(title, room, top) {
   return { size: Math.min(top * 0.8, (top * room) / wide(lines)), lines };
 }
 
-/** Das Poster als SVG. Breite und Höhe sind Verhältnisse, die Größe der Rücken folgt daraus, wie viele das Blatt füllen. */
-export function posterSvg(data, { width, height, night = false, sort = '', safe = 0, css = '' }) {
-  const { title, owner = '', mark = '', unit = 'Seiten', nouns = ['Buch', 'Bücher'] } = data;
+/**
+ * Das Poster als SVG. Breite und Höhe sind Verhältnisse, die Größe der Rücken folgt daraus, wie viele das Blatt füllen.
+ * Der Zeitraffer holt sich Teile davon: `part` ist 'sheet' (Blatt ohne Werke), 'caps' oder eine Menge von Werken.
+ */
+export function posterSvg(data, { width, height, night = false, sort = '', safe = 0, css = '', part = null }) {
+  const { title, owner = '', mark = '' } = data;
   const items = shelfItems(data, sort);
-  const base = { items, dvd: data.look === 'dvd', nouns, unit, id: 'poster' };
+  const base = { items, id: 'poster' };
   const ratio = height / width;
   const edge = MARGIN * Math.min(1, ratio);
   const layout = (inner) => {
@@ -85,23 +88,25 @@ export function posterSvg(data, { width, height, night = false, sort = '', safe 
   const drawing = shelfDrawing({ ...base, width: page.inner, air });
   const left = m + (rows > 1 ? 0 : (page.inner - drawing.length) / 2);
   const y = from + (to - from - drawing.height) / 2;
-  const size = items.reduce((s, i) => s + (i.size || 0), 0);
-  const facts = [`${nf.format(items.length)} ${nouns[items.length === 1 ? 0 : 1]}`, size ? `${nf.format(size)} ${unit}` : ''].filter(Boolean).join(' · ');
+  const facts = shelfTotals(items);
   const rated = items.some((i) => i.rating);
   const small = 2.3 * u;
-  const body = html`<rect class="sheet-paper" width="${px(w)}" height="${px(h)}"/>
+  const spines = html`<g transform="translate(${px(left)} ${px(y)})">${drawing.content(part === 'sheet' ? new Set() : part)}</g>`;
+  const foot = part ? '' : html`<text class="sheet-small" x="${px(m)}" y="${px(h - pad)}" font-size="${px(small)}">${facts}</text>
+    ${rated ? html`<text class="sheet-small" x="${px(w - m)}" y="${px(h - pad)}" font-size="${px(small)}" text-anchor="end">Ein Punkt ist ein Stern${items.some((i) => i.rating === 10) ? ', Gelb sind fünf' : ''}</text>` : ''}`;
+  const body = part && part !== 'sheet' ? spines : html`<rect class="sheet-paper" width="${px(w)}" height="${px(h)}"/>
     ${owner ? html`<text class="sheet-owner" x="${px(m)}" y="${px(pad + 4.5 * u)}" font-size="${px(6 * u)}">${owner}</text>` : ''}
     ${head.lines.map((line, i) => html`<text class="sheet-title" x="${px(m)}" y="${px(top - 3 * u - (head.lines.length - 1 - i) * head.size * 0.95)}" font-size="${px(head.size)}">${line}</text>`)}
     ${mark ? html`<text class="sheet-title" x="${px(w - m)}" y="${px(top - 3 * u)}" font-size="${px(markSize)}" text-anchor="end">${mark}</text>` : ''}
     <rect class="sheet-rule" x="${px(m)}" y="${px(top)}" width="${px(w - 2 * m)}" height="${px(0.9 * u)}"/>
-    <g transform="translate(${px(left)} ${px(y)})">${drawing.content()}</g>
+    ${spines}
     <rect class="sheet-rule" x="${px(m)}" y="${px(h - pad - 4 * u)}" width="${px(w - 2 * m)}" height="${px(0.3 * u)}"/>
-    <text class="sheet-small" x="${px(m)}" y="${px(h - pad)}" font-size="${px(small)}">${facts}</text>
-    ${rated ? html`<text class="sheet-small" x="${px(w - m)}" y="${px(h - pad)}" font-size="${px(small)}" text-anchor="end">Ein Punkt ist ein Stern${items.some((i) => i.rating === 10) ? ', Gelb sind fünf' : ''}</text>` : ''}`;
-  return { width: w, height: h, text: `<svg xmlns="http://www.w3.org/2000/svg" class="sheet${night ? ' is-night' : ''}" viewBox="0 0 ${px(w)} ${px(h)}" width="${px(w)}" height="${px(h)}"><style><![CDATA[${css}]]></style>${body}</svg>` };
+    ${foot}`;
+  const place = { items, boxes: drawing.boxes, depth: drawing.depth, rise: drawing.rise, left, y, margin: m, base: h - pad, small };
+  return { width: w, height: h, place, text: `<svg xmlns="http://www.w3.org/2000/svg" class="sheet${night ? ' is-night' : ''}" viewBox="0 0 ${px(w)} ${px(h)}" width="${px(w)}" height="${px(h)}"><style><![CDATA[${css}]]></style>${body}</svg>` };
 }
 
-async function toImage(svg, width, height) {
+export async function toImage(svg, width, height) {
   // Mit der Zielgröße im SVG rechnet der Browser die Vektoren gleich in voller Auflösung.
   const text = svg.text.replace(/width="[\d.]+" height="[\d.]+"><style>/, `width="${width}" height="${height}"><style>`);
   const img = new Image();
@@ -172,6 +177,17 @@ function toPdf(pixels, { width, height, cm }) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
+/** Gibt eine Datei weiter. Am Handy über das Teilen-Menü: Dort stehen „In Dateien sichern“ und „Drucken“. */
+export async function handFile(file) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+/** Dateiname aus Art und Titel, z. B. „poster-gelesen-2026“. */
+export const fileName = (kind, data) => [kind, data.title, data.mark].filter(Boolean).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60);
+
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const store = (value) => { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* gilt dann nur für dieses Poster */ } };
 
@@ -237,7 +253,7 @@ export async function openPoster(data, { sort = '' } = {}) {
     const cm = size();
     $('[data-hint]', el).textContent = story() ? 'Bild mit 1080 × 1920 Punkten.' : `${cm.map((n) => nf.format(n)).join(' × ')} cm mit ${pixels(cm).dpi} Punkten je Zoll.`;
     try {
-      assets ??= Promise.all([styles(), shelfFonts()]).then(([css]) => css);
+      assets ??= Promise.all([posterStyles(), shelfFonts()]).then(([css]) => css);
       const css = await assets;
       if (mine !== turn || !el.isConnected) return;
       const svg = posterSvg(data, { width: cm[0], height: cm[1], night: state.night, sort: order, safe: story() ? STORY.safe : 0, css });
@@ -256,17 +272,9 @@ export async function openPoster(data, { sort = '' } = {}) {
     const { width, height } = pixels(cm);
     const svg = posterSvg(data, { width: cm[0], height: cm[1], night: state.night, sort: order, safe: story() ? STORY.safe : 0, css: await assets });
     const blob = kind() === 'pdf' ? toPdf(await toPixels(svg, width, height), { width, height, cm }) : await toJpeg(svg, width, height);
-    const name = [story() ? 'story' : 'poster', data.title, data.mark].filter(Boolean).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60);
+    const name = fileName(story() ? 'story' : 'poster', data);
     return new File([blob], `${name}.${kind()}`, { type: blob.type });
   };
-  // Am Handy über das Teilen-Menü: Dort stehen „In Dateien sichern“ und „Drucken“.
-  const hand = async (file) => {
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  };
-
   save.addEventListener('click', async () => {
     const mine = turn;
     save.disabled = true;
@@ -275,7 +283,7 @@ export async function openPoster(data, { sort = '' } = {}) {
       const file = made ?? await make();
       if (mine !== turn) return;
       made = file;
-      await hand(file);
+      await handFile(file);
       save.textContent = idle();
     } catch (err) {
       // Das Zeichnen dauert manchmal länger, als das Teilen-Menü nach dem Tippen wartet. Dann genügt ein zweites Tippen.

@@ -20,6 +20,7 @@ mod repeat;
 pub mod secrets;
 pub mod server;
 pub mod share;
+pub mod share_page;
 mod share_tips;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

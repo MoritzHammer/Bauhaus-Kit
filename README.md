@@ -54,6 +54,7 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, order, review, items }, { signal, sort, onSort })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Farbe nach `tone` des Covers, Gelb nur als Zeichen bei `rating` 10. Sortieren ist dabei, `order` benennt die mitgelieferte Reihenfolge. Mit `review` steht ein Jahresrückblick darunter, der braucht `charts.css` | nichts |
 | Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
 | Regal als Poster | `shelf.css` | in `sharesView` schon dabei („Als Poster“), sonst `openPoster(daten)` aus `shelf-poster.js` mit denselben Daten wie `mountShelf`: PDF in 300 dpi oder Bild, DIN A4 bis A1, Rahmengrößen und eigene Maße, dazu 9:16 für Storys | nichts |
+| Regal im Zeitraffer | `shelf.css` | in `sharesView` und auf der öffentlichen Seite schon dabei, sonst `openFilm(daten)` aus `shelf-film.js`: füllt das Regal Werk für Werk, auch als Video (MP4 in Chrome und Safari, WebM in Firefox) | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
 Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
@@ -124,7 +125,25 @@ let api = api.merge(shares.routes());
 - `tone` je Werk ist die Farbe seines Covers: `bauhaus_kit::tone::of_bytes(&datei)` (Merkmal `images`) liefert sie aus einer kleinen Fassung. Einmal berechnen und speichern, nicht bei jedem Aufruf. Ohne `tone` wählt das Regal selbst.
 - `review` nur bei einem Jahr setzen: `Review { months, favorite }`. Dickstes Werk, häufigster Name und Bestbewertetes ergeben sich im Browser.
 - Besucher können etwas empfehlen, ohne sich anzumelden. Neue Links nehmen Empfehlungen an, der Nutzer schaltet das in der Vorschau ab. Sie stehen unter „Regale teilen“, `tipHref(tip)` gibt dort einen Knopf „Suchen“ dazu.
-- Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit. Empfehlungen nimmt sie unter `<Seite>/vorschlag` an, wenn die Daten `tips: true` enthalten.
+- Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit. Empfehlungen nimmt sie unter `<Seite>/vorschlag` an, wenn die Daten `tips: true` enthalten. HTML, Kopfzeile und Prüfung der Adressen gibt es fertig in `rust/src/share_page.rs`, die Datei kommt ohne andere Crates aus.
+- `month` je Werk nur bei einem Jahr setzen. Damit mischen sich zwei Regale nach Monaten, und der Zeitraffer zeigt den Monat.
+
+Zwei Regale auf einer Seite: In der Vorschau trägt der Besitzer den Link eines zweiten ein, auch von einem anderen Server. „Als ein Regal“ mischt Bücher und Filme eines Jahres, „Im Vergleich“ zeigt Gemeinsames, Uneiniges und was jeder allein hat. Der Browser des Besuchers holt das zweite Regal, deshalb muss dessen `/daten` ohne Anmeldung erreichbar sein und `Access-Control-Allow-Origin: *` tragen. Das macht `share.rs` ab 0.17 selbst.
+
+Wunschregal: Enthalten die Daten `gifts: true`, können Besucher reservieren (`shelf-gifts.js`). Die App liefert dazu unter `<Seite>/geschenke` `GET → { reserved: [id] }`, `POST { id } → { token }` und `DELETE { id, token }`. Wer etwas reserviert, sieht der Besitzer nie, nur die Anzahl.
+
+#### Regal einbetten
+
+Unter `<Seite>/einbetten` steht dasselbe Regal als kleines Element für eine andere Seite. Den Code gibt es in der Vorschau unter „Einbetten“:
+
+```html
+<iframe src="https://buecher.example.org/s/r/…/einbetten" title="Gelesen 2026" width="100%" height="300" style="border:0" loading="lazy"></iframe>
+```
+
+- `height` frei wählen: Das Regal zeigt so viele Reihen, wie hineinpassen, und lädt alle zehn Minuten nach.
+- `?farbe=hell` oder `?farbe=dunkel` legt die Darstellung fest, sonst gilt die des Geräts. `?ordnung=farbe` oder `sterne` sortiert.
+- Hat die Zielseite eine Content-Security-Policy, braucht sie dort `frame-src https://buecher.example.org`.
+- Setzt der Proxy `X-Frame-Options`, darf das für diese Adresse nicht gelten, sonst bleibt das Feld leer.
 
 ### Benachrichtigungen
 
@@ -169,7 +188,7 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 
 ### Von 0.16 auf 0.17
 
-- Wer `Shelf` und `ShelfItem` selbst zusammensetzt, ergänzt `order`, `review` und `tone`, zunächst mit `None`.
+- Wer `Shelf` und `ShelfItem` selbst zusammensetzt, ergänzt `order`, `review`, `tone` und `month`, zunächst mit `None`.
 - Bindet die App `shelf.css` ein und setzt `review`, braucht ihre `index.html` auch `charts.css`.
 - Zwei neue Tabellen (`kit_share_options`, `kit_share_tips`) legt das Kit beim Start an. Bestehende Links nehmen keine Empfehlungen an, bis der Nutzer es einschaltet.
 

@@ -102,7 +102,9 @@ const KIT_TABLES: [&str; 13] = [
     ) STRICT",
     "CREATE TABLE IF NOT EXISTS kit_share_options (
         share_id INTEGER PRIMARY KEY REFERENCES kit_shares(id) ON DELETE CASCADE,
-        tips INTEGER NOT NULL
+        tips INTEGER NOT NULL,
+        partner TEXT,
+        mode TEXT NOT NULL DEFAULT 'eins'
     ) STRICT",
     // Empfehlungen von Besuchern (share_tips.rs). Sie bleiben, wenn der Link zurückgezogen wird.
     "CREATE TABLE IF NOT EXISTS kit_share_tips (

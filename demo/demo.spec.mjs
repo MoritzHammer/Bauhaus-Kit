@@ -671,6 +671,143 @@ test('Regale teilen: auswählen, Vorschau, Link erzeugen, zurückziehen', async 
   expect(sent).toEqual(['POST /api/shares {"what":"jahr/2026"}', 'DELETE /api/shares/9']);
 });
 
+test('Zwei Regale als eines: nach Monaten gemischt, Hüllen und Rücken, Rückblick für beide, Ausfall des zweiten', async ({ page }) => {
+  await page.goto('/ext/regal/jahr');
+  await expect(page.getByRole('heading', { name: 'Mein Jahr' })).toBeVisible();
+  await expect(page.locator('.spine')).toHaveCount(80);
+  await expect(page.locator('.spine--dvd')).toHaveCount(16);
+  await expect(page.locator('.shelf-facts')).toContainText('64 Bücher · 25.844 Seiten · 16 Filme');
+  await expect(page.getByLabel('Sortieren').locator('option')).toHaveText(['Monat', 'Farbe', 'Sterne']);
+  await expect(page.locator('.review-fact')).toHaveCount(6);
+  await expect(page.locator('.review-fact').nth(3)).toContainText('Favorit');
+  await expect(page.getByText('Titel pro Monat')).toBeVisible();
+  expect(await page.evaluate(() => window.csp)).toEqual([]);
+  await page.route('**/filme/daten', (r) => r.fulfill({ status: 404, json: {} }));
+  await page.reload();
+  await expect(page.getByText('Das zweite Regal wird nicht mehr geteilt.')).toBeVisible();
+  await expect(page.locator('.spine')).toHaveCount(64);
+});
+
+test('Zwei Regale im Vergleich: Gemeinsames, Uneiniges und was jeder allein hat', async ({ page }) => {
+  await page.goto('/ext/regal/freund');
+  await expect(page.locator('#main h2:not(.shelf-pick-title)')).toHaveText(['Beide gelesen', 'Da seid ihr uneins', 'Nur Erika Beispiel', 'Nur Uli', 'Empfiehl Erika Beispiel etwas']);
+  await expect(page.locator('.compare-sums')).toHaveText(/64\s*Gemeinsam\s*9\s*Uli\s*11/);
+  await expect(page.locator('.list-row').first()).toHaveText(/Der Prozess\s*Erika Beispiel 4,5 ★\s*Uli 1,5 ★/);
+  // Untertitel, Umlaute und Schreibweisen trennen dasselbe Buch nicht, ein anderer Autor schon.
+  const found = await page.evaluate(async () => {
+    const { compareShelves } = await import('/kit/js/shelf-pair.js');
+    const shelf = (...rows) => ({ items: rows.map(([title, by]) => ({ title, by })) });
+    const { both, onlyA, onlyB } = compareShelves(shelf(['Der Fänger', 'J. D. Salinger'], ['Sapiens: Eine Geschichte', 'Yuval Harari'], ['Emma', 'Jane Austen']), shelf(['der fanger', 'Salinger'], ['Sapiens', 'Yuval Noah Harari'], ['Emma', 'Alexander McCall Smith']));
+    return [both.length, onlyA.length, onlyB.length];
+  });
+  expect(found).toEqual([2, 1, 1]);
+});
+
+test('Fremdes Regal: nur bekannte Felder, keine fremden Skripte in Adressen', async ({ page }) => {
+  await page.goto('/#/');
+  await page.route('**/boese/daten', (r) => r.fulfill({ json: { title: { a: 1 }, look: 'x', items: [null, { title: 5 }, { id: 1, title: '<img src=x onerror=alert(1)>', cover: 'javascript:alert(1)', href: 'javascript:alert(1)', tone: 'zzz', rating: 1e9, size: -4 }, { id: 2, title: 'B', cover: '/s/r/x/cover/2' }] } }));
+  const got = await page.evaluate(async () => (await import('/kit/js/shelf-pair.js')).loadPartner(`${location.origin}/ext/regal/boese`));
+  expect(got.items.map(({ cover, href, rating, size }) => [cover.replace(/^http:\/\/[^/]+/, ''), href, rating, size])).toEqual([['', undefined, 10, null], ['/s/r/x/cover/2', undefined, null, null]]);
+  expect([got.title, got.look]).toEqual(['', 'book']);
+});
+
+test('Zweites Regal eintragen und trennen, Code zum Einbetten', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sent = [];
+  let partner = null;
+  await page.route('**/api/shares/1', (r) => { const body = r.request().postDataJSON(); sent.push(body); partner = body.partner ? { url: body.partner, mode: body.mode } : null; return r.fulfill({ status: 204 }); });
+  await page.route('**/api/shares', (r) => r.fulfill({ json: [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', tips: true, partner }] }));
+  await page.goto('/#/teilen?was=tag/2');
+  await page.getByRole('button', { name: 'Zweites Regal dazu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zweites Regal dazu' });
+  await dialog.getByLabel('Link zum zweiten Regal').fill('https://example.org/blog');
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(dialog.getByText('Das ist kein Link zu einem geteilten Regal.')).toBeVisible();
+  await dialog.getByLabel('Link zum zweiten Regal').fill('https://example.org/s/r/abc');
+  await dialog.getByLabel('Im Vergleich').check();
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByText('im Vergleich mit https://example.org/s/r/abc')).toBeVisible();
+  await page.getByRole('button', { name: 'Zweites Regal ändern' }).click();
+  await dialog.getByRole('button', { name: 'Wieder trennen' }).click();
+  await expect(page.getByRole('button', { name: 'Zweites Regal dazu' })).toBeVisible();
+  expect(sent).toEqual([{ partner: 'https://example.org/s/r/abc', mode: 'vergleich' }, { partner: '', mode: 'eins' }]);
+
+  await page.getByRole('button', { name: 'Einbetten' }).click();
+  const embed = page.getByRole('dialog', { name: 'Einbetten' });
+  await embed.getByLabel('Darstellung').selectOption('dunkel');
+  await expect(page.frameLocator('.embed-frame').locator('.embed .spine').first()).toBeVisible();
+  await embed.getByRole('button', { name: 'Code kopieren' }).click();
+  await expect(page.getByText('Code kopiert.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^<iframe src="http:\/\/[^"]+\/ext\/regal\/beispiel\/einbetten\?farbe=dunkel" title="Gelesen 2026" width="100%" height="300"/);
+});
+
+test('Regal zum Einbetten: passt in jedes Feld, zeigt beim Jahr das Neueste, lädt von selbst nach', async ({ page }) => {
+  await page.clock.install();
+  let calls = 0;
+  await page.route('**/beispiel/daten', (r) => { calls += 1; return r.fallback(); });
+  for (const [width, height] of [[1000, 300], [320, 300], [600, 660], [1400, 200]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/ext/regal/beispiel/einbetten?farbe=dunkel');
+    await expect(page.locator('.embed-stage .spine').last()).toBeVisible();
+    const box = await page.locator('.embed-stage svg').boundingBox();
+    expect([box.y + box.height <= height + 1, box.x + box.width <= width], `${width}x${height}`).toEqual([true, true]);
+    await expect(page.locator('.embed-stage')).toContainText(/Malina II/i);
+  }
+  expect(await has(page, 'is-night')).toBe(true);
+  await expect(page.locator('a.embed')).toHaveAttribute('href', '/ext/regal/beispiel');
+  const before = calls;
+  await page.clock.fastForward('11:00');
+  await expect.poll(() => calls).toBe(before + 1);
+});
+
+test('Wunschregal: Reserviertes zeigt sich erst auf Wunsch, reservieren und zurücknehmen', async ({ page }) => {
+  const taken = new Set(['4']);
+  const sent = [];
+  await page.route('**/wunsch/geschenke', (r) => {
+    const req = r.request();
+    if (req.method() === 'GET') return r.fulfill({ json: { reserved: [...taken] } });
+    const body = req.postDataJSON();
+    sent.push([req.method(), body]);
+    if (req.method() === 'POST') { taken.add(body.id); return r.fulfill({ json: { token: 'geheim' } }); }
+    taken.delete(body.id);
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto('/ext/regal/wunsch');
+  await expect(page.locator('.spine')).toHaveCount(12);
+  await expect(page.locator('.is-dim')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Geschenk aussuchen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Anzeigen' }).click();
+  await expect(page.locator('.is-dim')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Nächstes Werk' }).click();
+  await expect(page.locator('.shelf-pick')).toContainText('Schon reserviert');
+  await page.getByRole('button', { name: 'Nächstes Werk' }).click();
+  await page.getByRole('button', { name: 'Ich schenke das' }).click();
+  await page.getByRole('button', { name: 'Doch nicht schenken' }).click();
+  await expect(page.getByRole('button', { name: 'Ich schenke das' })).toBeVisible();
+  expect(sent).toEqual([['POST', { id: '5' }], ['DELETE', { id: '5', token: 'geheim' }]]);
+});
+
+test('Zeitraffer: füllt das ganze Regal und lässt sich als Video sichern', async ({ page }) => {
+  test.slow();
+  await page.route('**/beispiel/daten', async (r) => { const { BOOKS } = await import('./shelf-data.js'); await r.fulfill({ json: { ...BOOKS, items: BOOKS.items.slice(0, 8) } }); });
+  await page.goto('/ext/regal/beispiel');
+  await page.getByRole('button', { name: 'Zeitraffer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Zeitraffer' });
+  await expect(dialog.getByRole('img', { name: 'Zeitraffer: Gelesen 2026 füllt sich' })).toBeVisible({ timeout: 30_000 });
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 40_000 }), dialog.getByRole('button', { name: 'Video sichern' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^zeitraffer-gelesen-2026\.(mp4|webm)$/);
+  expect((await readFile(await file.path())).length).toBeGreaterThan(50_000);
+  // In einem Bild berührt sich nichts, und jedes Werk kommt genau einmal vor.
+  const got = await page.evaluate(async () => {
+    const { layersOf } = await import('/kit/js/shelf-film.js');
+    const boxes = Array.from({ length: 40 }, (_, i) => ({ i, row: Math.floor(i / 20), x: (i % 20) * 30, w: 140 }));
+    const layers = layersOf(boxes);
+    const clash = layers.some((l) => boxes.some((a) => l.has(a.i) && boxes.some((b) => b.i > a.i && l.has(b.i) && a.row === b.row && b.x < a.x + a.w)));
+    return [clash, layers.reduce((s, l) => s + l.size, 0), layers.length];
+  });
+  expect(got).toEqual([false, 40, 5]);
+});
+
 test('Regal als Poster: Format, Ausrichtung und Papier wählbar, PDF in genauer Größe, Bild', async ({ page }) => {
   await page.setViewportSize(desktop);
   await page.route('**/api/shares/vorschau?*', async (r) => { const { FILMS } = await import('./shelf-data.js'); await r.fulfill({ json: FILMS }); });
@@ -759,7 +896,7 @@ test('Regal als Poster: jede Menge passt auf jedes Blatt', async ({ page }) => {
   expect(bad).toEqual([]);
 });
 
-const views = ['#/', '#/werk', '#/statistik', '#/regal', '#/regal/filme', '#/teilen', '#/teilen?was=jahr/2026', 'ext/regal/beispiel', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
+const views = ['#/', '#/werk', '#/statistik', '#/regal', '#/regal/filme', '#/teilen', '#/teilen?was=jahr/2026', 'ext/regal/beispiel', 'ext/regal/jahr', 'ext/regal/freund', 'ext/regal/wunsch', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
   designTests(test, expect, views, { prepare: (page) => page.addInitScript(() => localStorage.setItem('mh_bunt', '1')) });
