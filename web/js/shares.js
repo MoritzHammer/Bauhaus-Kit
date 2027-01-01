@@ -98,7 +98,7 @@ const keepSort = (what, sort) => { const all = sorts(); if (sort) all[what] = so
  * Ansicht für die Routen der App, z. B. { path: '/teilen', view: sharesView({ … }) }.
  * groups(ctx): [{ label, items: [{ what, label, count }] }], was sich teilen lässt. Leere Gruppen entfallen.
  * route: eigene Adresse. Die Vorschau liegt darunter mit ?was=…
- * tipHref(tip): Adresse zu einer Empfehlung { title, name, message }, z. B. die Suche. note: html`…` unter dem Link in der Vorschau.
+ * tipHref(tip): Adresse zu einer Empfehlung { title, name, message }, z. B. die Suche. note: html`…` unter dem Link in der Vorschau, oder (data) => html`…`.
  * more(link, title): optional ein weiterer Dialog zum Link, z. B. mit QR-Code. Erscheint als „QR-Code und Ablauf“.
  */
 export const sharesView = ({ groups, route = '#/teilen', nouns = ['Buch', 'Bücher'], title = 'Regale teilen', back = null, store = KIT_STORE, more = null, tipHref = null, note = '' }) => async (ctx) => {
@@ -166,7 +166,7 @@ export const sharesView = ({ groups, route = '#/teilen', nouns = ['Buch', 'Büch
         <button type="button" class="btn btn--quiet" data-act="stop">Nicht mehr teilen</button></div>` : ''}
       ${link?.partner ? html`<p class="meta-label">Auf der Seite ${link.partner.mode === 'vergleich' ? 'im Vergleich mit' : 'zusammen mit'} ${link.partner.url}. Hier siehst du nur dein eigenes Regal, das ganze unter „Seite öffnen“.</p>` : ''}
       ${link && store.setTips ? html`<label class="checkbox-row"><input type="checkbox" data-allow ${link.tips ? html`checked` : ''}> Besucher dürfen dir etwas empfehlen</label>` : ''}
-      ${link && note ? html`<p class="meta-label">${note}</p>` : ''}`);
+      ${link && note ? html`<p class="meta-label">${typeof note === 'function' ? note(data) : note}</p>` : ''}`);
     draw();
     const acts = {
       create: async () => { link = await store.create(what); draw(); if (link.path) await sendLink(address(), name); },

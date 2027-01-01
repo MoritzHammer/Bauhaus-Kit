@@ -191,6 +191,8 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 - Wer `Shelf` und `ShelfItem` selbst zusammensetzt, ergänzt `order`, `review`, `tone` und `month`, zunächst mit `None`.
 - Bindet die App `shelf.css` ein und setzt `review`, braucht ihre `index.html` auch `charts.css`.
 - Zwei neue Tabellen (`kit_share_options`, `kit_share_tips`) legt das Kit beim Start an. Bestehende Links nehmen keine Empfehlungen an, bis der Nutzer es einschaltet.
+- Die Ansicht „Regale teilen“ lädt jetzt mehr Dateien. Bindet `app.js` sie fest ein, wird der erste Start langsamer. Besser erst beim Öffnen laden: `view: async (ctx) => (await import('./shelves.js')).shelvesView(ctx)`.
+- Eigene Styles für `.columns`, `.column-bar` oder `.bar-track` vertragen sich eventuell nicht mit `charts.css`, vorher ansehen.
 
 ### Von 0.15 auf 0.16
 
