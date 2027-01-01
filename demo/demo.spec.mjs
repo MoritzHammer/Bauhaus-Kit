@@ -136,6 +136,7 @@ test('Diagramme: keine rote Farbe, gleiche Werte ohne Balken', async ({ page }) 
   await page.goto('/');
   const got = await page.evaluate(async () => {
     const { barList } = await import('/kit/js/charts.js');
+    const { render } = await import('/kit/js/dom.js');
     const tracks = (values) => render(document.createElement('div'), barList({ title: 'x', data: values.map((value) => ({ label: 'a', value })) })).querySelectorAll('.bar-track').length;
     let error = '';
     try { barList({ title: 'x', tone: 'red', data: [{ label: 'a', value: 1 }] }); } catch (err) { error = err.message; }
@@ -148,6 +149,7 @@ test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', a
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const { shapes } = await import('/kit/js/shapes.js');
+    const { render } = await import('/kit/js/dom.js');
     const colors = (seed) => [...render(document.createElement('div'), shapes(seed, { cols: 4, rows: 3 })).querySelectorAll('[class^="shape--"]')].map((el) => el.classList[0]);
     const all = Array.from({ length: 60 }, (_, i) => colors(`Titel ${i}`));
     const clash = all.some((c) => c.some((v, i) => (i % 4 && v === c[i - 1]) || v === c[i - 4]));
