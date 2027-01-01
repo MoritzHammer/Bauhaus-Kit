@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BOOKS } from './shelf-data.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const KIT = fileURLToPath(new URL('../web/', import.meta.url));
@@ -46,13 +47,21 @@ const API = {
   '/api/import': { added: 2, counts: { new: 2, duplicate: 1, error: 1 } },
 };
 
+// Öffentliche Seite wie von rust/src/share.rs.
+API['/ext/regal/beispiel/daten'] = BOOKS;
+API['/api/shares/vorschau'] = BOOKS;
+API['/api/shares'] = [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', created_at: 1798300000 }];
+const SHARE = (await readFile(new URL('../rust/src/share.html', import.meta.url), 'utf8')).replaceAll('{{title}}', 'Gelesen 2026').replace('{{text}}', '64 Bücher');
+const HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
+
 createServer(async (req, res) => {
   try {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (/^\/ext\/regal\/[\w-]+$/.test(path)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS }).end(SHARE); return; }
     if (API[path]) { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(API[path])); return; }
     const [root, rel] = path.startsWith(`${sep}kit${sep}`) ? [KIT, path.slice(5)] : [HERE, path === sep ? 'index.html' : path];
     const body = await readFile(join(root, rel));
-    res.writeHead(200, { 'Content-Type': `${TYPES[extname(rel)] || 'application/octet-stream'}; charset=utf-8`, 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': `${TYPES[extname(rel)] || 'application/octet-stream'}; charset=utf-8`, ...HEADERS });
     res.end(body);
   } catch {
     res.writeHead(404).end('Nicht gefunden.');

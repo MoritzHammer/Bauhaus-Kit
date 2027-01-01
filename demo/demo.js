@@ -11,10 +11,12 @@ import { initOutbox, sendOrKeep } from '/kit/js/outbox.js';
 import { mountReader } from '/kit/js/reader.js';
 import { startRouter } from '/kit/js/router.js';
 import { emptyState, posterShapes } from '/kit/js/shapes.js';
+import { mountShelf } from '/kit/js/shelf.js';
 import { listSource, openSearch, pageSource, searchView } from '/kit/js/search.js';
 import { appearanceBlocks, backupsBlock, bindSwitch, deleteAccountBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
 import { initSetup, setupBlock } from '/kit/js/setup.js';
 import { initSearchTap } from '/kit/js/shell.js';
+import { sharesView } from '/kit/js/shares.js';
 import { initShortcuts, shortcutsBlock } from '/kit/js/shortcuts.js';
 import { initSidebar } from '/kit/js/sidebar.js';
 import { mountTabs } from '/kit/js/tabs.js';
@@ -23,6 +25,7 @@ import { hapticsBlock, onLongPress, openActions } from '/kit/js/touch.js';
 import { exportBlock, importBlock } from '/kit/js/transfer.js';
 import { trashBlock } from '/kit/js/trash.js';
 import { toast } from '/kit/js/ui.js';
+import { BOOKS, FILMS } from './shelf-data.js';
 
 const CHAPTERS = [
   '<h2>Anfang</h2><p>Das ist ein <a href="#">Beispieltext</a> mit einem Zitat.</p><blockquote>Weniger ist mehr.</blockquote><script>parent.document.title = "ausgebrochen"</script>',
@@ -120,8 +123,15 @@ const pages = [
   { path: '/werk', tab: () => 'start', title: 'Erstes Werk', view: detailView },
   { path: '/lesen', tab: 'lesen', title: 'Reader', view: readerView },
   { path: '/statistik', tab: 'statistik', title: 'Statistik', view: statsView },
+  { path: '/regal', tab: () => 'start', title: 'Regal mit Büchern', view: ({ root, signal }) => { mountShelf(root, BOOKS, { signal }); } },
+  { path: '/regal/filme', tab: () => 'start', title: 'Regal mit Filmen', view: ({ root, signal }) => { mountShelf(root, FILMS, { signal, linkLabel: 'Zum Film' }); } },
+  { path: '/teilen', tab: () => 'start', title: 'Regale teilen', view: sharesView({ back: { href: '#/mehr', label: 'Mehr' }, groups: async () => [
+    { label: 'Gelesen', items: [{ what: 'jahr/2026', label: '2026', count: BOOKS.items.length }, { what: 'jahr/2025', label: '2025', count: 31 }] },
+    { label: 'Tags', items: Array.from({ length: 9 }, (_, i) => ({ what: `tag/${i}`, label: `Tag ${i + 1}`, count: i + 1 })) },
+    { label: 'Leer', items: [] },
+  ] }) },
   { path: '/mehr', tab: 'mehr', title: 'Mehr', view: moreView({ groups: () => [
-    { label: 'Auswerten', items: [{ label: 'Statistik', href: '#/statistik' }] },
+    { label: 'Auswerten', items: [{ label: 'Statistik', href: '#/statistik' }, { label: 'Regale teilen', href: '#/teilen' }, { label: 'Regal mit Büchern', href: '#/regal' }, { label: 'Regal mit Filmen', href: '#/regal/filme' }] },
     { label: 'Verwalten', items: [{ label: 'Vorschläge', count: 2, onClick: () => toast('Vorschläge geöffnet.') }] },
   ] }) },
   ...settings,

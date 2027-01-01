@@ -335,3 +335,59 @@ async fn push_ist_verschluesselt_und_vergisst_alte_geraete() {
     assert_eq!(call(&real, "alice", "POST", "/api/notify/devices", Some(device("/geraet"))).await.0, 400);
     assert_eq!(call(&real, "alice", "PUT", "/api/notify/ntfy", Some(json!({ "server": "https://192.168.1.2", "topic": "a" }))).await.0, 400);
 }
+
+/// Ein Nutzer teilt ein Regal: Nur sein Link zeigt es, es bleibt aktuell, und zurückgezogen ist es sofort weg.
+#[tokio::test]
+async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
+    use bauhaus_kit::{Shares, Shelf, ShelfItem};
+    let kit = Kit::init(testing::config("regal"), &M4).await.unwrap();
+    let titles = Arc::new(Mutex::new(vec!["Metropolis"]));
+    let now = titles.clone();
+    let shares = Shares::new(kit.clone(), move |_, user, what| {
+        let items = now.lock().unwrap().iter().map(|t| ShelfItem { id: "1".into(), title: (*t).into(), size: Some(153), ..Default::default() }).collect();
+        async move {
+            if what != "jahr/2026" {
+                return Err(AppError::NotFound);
+            }
+            Ok(Shelf { owner: Some(format!("<b>{user}</b>")), title: "Gesehen {{text}}".into(), mark: Some("2026".into()), unit: "Minuten", nouns: ["Film", "Filme"], items })
+        }
+    });
+    let app = app_with_ext::<Web>(&kit, shares.routes(), Ext::new(kit.clone()).open(shares.links()));
+    let what = Some(json!({ "what": "jahr/2026" }));
+
+    assert_eq!(call_ext(&app, None, "POST", "/api/shares", what.clone()).await.0, 403);
+    assert_eq!(call_ext(&app, None, "GET", "/api/shares/vorschau?what=jahr/2026", None).await.0, 403);
+    assert_eq!(call(&app, "anna", "GET", "/api/shares/vorschau?what=jahr/2026", None).await.1["mark"], "2026");
+    assert_eq!(call(&app, "anna", "POST", "/api/shares", Some(json!({ "what": "jahr/1999" }))).await.0, 404);
+    let (status, anna) = call(&app, "anna", "POST", "/api/shares", what.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(call(&app, "anna", "POST", "/api/shares", what.clone()).await.1, anna);
+    let ben = call(&app, "ben", "POST", "/api/shares", what).await.1;
+    assert_ne!(ben["path"], anna["path"]);
+    assert_eq!(call(&app, "anna", "GET", "/api/shares", None).await.1, json!([anna]));
+
+    let path = anna["path"].as_str().unwrap().to_string();
+    let data = format!("{path}/daten");
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"][0]["title"], "Metropolis");
+    titles.lock().unwrap().push("M");
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"].as_array().unwrap().len(), 2);
+
+    let mut req = Request::get(&path).body(Body::empty()).unwrap();
+    req.extensions_mut().insert(axum::extract::ConnectInfo("203.0.113.9:4000".parse::<std::net::SocketAddr>().unwrap()));
+    let resp = tower::ServiceExt::oneshot(app.clone(), req).await.unwrap();
+    assert_eq!(resp.headers()["referrer-policy"], "no-referrer");
+    let html = String::from_utf8(axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap().to_vec()).unwrap();
+    assert!(html.contains("&lt;/b&gt;: Gesehen {{text}} 2026</title>") && html.contains("content=\"2 Filme\"") && !html.contains("<b>"));
+
+    // In der Datenbank steht der Link nicht lesbar.
+    let token = path.rsplit('/').next().unwrap();
+    let plain: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM kit_shares WHERE hash = ?1 OR sealed LIKE '%' || ?1 || '%'").bind(token).fetch_one(&kit.db).await.unwrap();
+    assert_eq!(plain, 0);
+
+    let id = &anna["id"];
+    assert_eq!(call(&app, "ben", "DELETE", &format!("/api/shares/{id}"), None).await.0, 404);
+    assert_eq!(call(&app, "anna", "DELETE", &format!("/api/shares/{id}"), None).await.0, 204);
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.0, 404);
+    assert_eq!(call_ext(&app, None, "GET", &path, None).await.0, 404);
+    assert_eq!(call_ext(&app, None, "GET", ben["path"].as_str().unwrap(), None).await.0, 200);
+}
