@@ -884,6 +884,38 @@ test('Gemischtes Regal als Story: Zahlen und Zeichenerklärung stoßen nicht ane
   expect(gap).toBeGreaterThan(10);
 });
 
+test('Öffentliche Seiten und Poster folgen dem Gerät, nicht der Wahl in der App', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('mh_theme', 'night'); localStorage.setItem('mh_bunt', '1'); localStorage.setItem('mh_poster', JSON.stringify({ night: true })); });
+  const dark = async () => [await has(page, 'is-night'), await has(page, 'is-bunt')];
+  for (const path of ['/ext/regal/beispiel', '/ext/regal/beispiel/einbetten']) {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(path);
+    await expect(page.locator('.spine').first()).toBeVisible();
+    expect(await dark(), path).toEqual([false, false]);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(dark, path).toEqual([true, false]);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/#/teilen?was=jahr/2026');
+  expect(await has(page, 'is-night')).toBe(true);
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Hell' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Poster am Handy: Sichern bleibt sichtbar, Knöpfe sind gleich breit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/#/teilen?was=jahr/2026');
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Als Poster' });
+  await expect(dialog.getByRole('img', { name: 'Vorschau des Posters' })).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Poster sichern' })).toBeInViewport({ ratio: 1 });
+  const [light, dark] = await Promise.all(['Hell', 'Dunkel'].map(async (name) => (await dialog.getByRole('button', { name }).boundingBox()).width));
+  expect(Math.abs(light - dark)).toBeLessThan(2);
+  await dialog.locator('.modal-body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const [hint, save] = await Promise.all([dialog.locator('[data-hint]').boundingBox(), dialog.locator('.modal-actions').boundingBox()]);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(save.y);
+});
+
 test('Regal als Story: Bild mit 1080 × 1920 Punkten, in der Reihenfolge der Vorschau', async ({ page }) => {
   await page.setViewportSize(desktop);
   await page.goto('/#/teilen?was=tag/2');
