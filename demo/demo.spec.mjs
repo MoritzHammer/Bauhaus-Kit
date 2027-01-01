@@ -455,6 +455,21 @@ test('Suche: Verwaltung finden nur Admins', async ({ page }) => {
   await expect(page.getByText('Nichts gefunden')).toBeVisible();
 });
 
+test('Zwei schnelle Seitenwechsel bauen die Ansicht nur einmal', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#view-root > *').first()).toBeVisible();
+  const built = await page.evaluate(async () => {
+    let n = 0;
+    new MutationObserver((all) => { n += all.flatMap((m) => [...m.addedNodes]).filter((el) => el.id === 'view-root').length; }).observe(document.querySelector('#view-root').parentNode, { childList: true });
+    location.hash = '#/statistik';
+    location.hash = '#/suche';
+    await new Promise((done) => { setTimeout(done, 300); });
+    return n;
+  });
+  expect(built).toBe(1);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+});
+
 test('Tastenbefehle: wirken, stören nicht beim Tippen und lassen sich abschalten', async ({ page }) => {
   await page.setViewportSize(desktop);
   await page.goto('/');
