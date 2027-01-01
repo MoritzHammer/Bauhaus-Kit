@@ -50,7 +50,9 @@ const API = {
 // Öffentliche Seite wie von rust/src/share.rs.
 API['/ext/regal/beispiel/daten'] = BOOKS;
 API['/api/shares/vorschau'] = BOOKS;
-API['/api/shares'] = [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', created_at: 1798300000 }];
+API['/ext/regal/beispiel/vorschlag'] = {};
+API['/api/shares'] = [{ id: 1, what: 'tag/2', path: '/ext/regal/beispiel', created_at: 1798300000, tips: true }];
+API['/api/shares/tipps'] = [{ id: 7, title: 'Der Vorleser', name: 'Uli', message: 'Habe ich an einem Abend gelesen.', created_at: 1798300000 }];
 const SHARE = (await readFile(new URL('../rust/src/share.html', import.meta.url), 'utf8')).replaceAll('{{title}}', 'Gelesen 2026').replace('{{text}}', '64 Bücher');
 const HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
 

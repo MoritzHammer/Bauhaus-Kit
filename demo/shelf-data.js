@@ -34,8 +34,8 @@ const books = list([
   ['Die Wand', 'Marlen Haushofer', 288, 10],
   ['Malina', 'Ingeborg Bachmann', 368, 7],
 ]);
-export const BOOKS = { owner: 'Erika Beispiel', title: 'Gelesen', mark: '2026', unit: 'Seiten', nouns: ['Buch', 'Bücher'], items: [...books, ...books.map((b) => ({ ...b, id: `${b.id}b`, title: `${b.title} II` }))] };
-export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: 'dvd', unit: 'Minuten', nouns: ['Film', 'Filme'], items: list([
+export const BOOKS = { owner: 'Erika Beispiel', title: 'Gelesen', mark: '2026', unit: 'Seiten', nouns: ['Buch', 'Bücher'], order: 'Lesedatum', review: { months: [1900, 2400, 1250, 3100, 2200, 1750, 4200, 3900, 2100, 1600, 2800, 3300], favorite: '1' }, tips: true, items: [...books, ...books.map((b) => ({ ...b, id: `${b.id}b`, title: `${b.title} II` }))] };
+export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: 'dvd', unit: 'Minuten', nouns: ['Film', 'Filme'], order: 'Datum gesehen', items: list([
   ['Metropolis', 'Fritz Lang', 153, 9],
   ['Der blaue Engel', 'Josef von Sternberg', 108, 7],
   ['M', 'Fritz Lang', 117, 10],

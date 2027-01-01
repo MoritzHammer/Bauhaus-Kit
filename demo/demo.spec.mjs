@@ -530,16 +530,75 @@ test('Regal: jedes Werk einzeln wählbar, mit Tasten und Pfeilen, Breite nach Um
   expect(await page.evaluate(() => window.csp)).toEqual([]);
 });
 
-test('Regal: Nachbarn in verschiedenen Farben, fünf Sterne nie auf Gelb, Reihen vollständig', async ({ page }) => {
+test('Regal: Nachbarn in verschiedenen Farben, kein Rücken gelb, Reihen vollständig', async ({ page }) => {
   await page.goto('/#/regal');
   await expect(spines(page)).toHaveCount(64);
   const got = await page.evaluate(async () => {
     const tones = [...document.querySelectorAll('.spine-body')].map((el) => el.classList[1]);
     const { shelfRows } = await import('/kit/js/shelf.js');
     const flat = [1, 2, 3, 17, 240].map((n) => shelfRows(Array.from({ length: n }, (_, i) => 15 + ((i * 7) % 40)), 300)).map((rows) => [rows.every((r) => r.length), rows.flat().map((b) => b.i).every((v, i) => v === i), rows.flat().length]);
-    return { clash: tones.some((t, i) => t === tones[i - 1]), best: [...document.querySelectorAll('.spine--yellow .spine-ribbon')].length, flat };
+    return { clash: tones.some((t, i) => t === tones[i - 1]), best: tones.filter((t) => t === 'spine--yellow').length, flat };
   });
   expect(got).toEqual({ clash: false, best: 0, flat: [1, 2, 3, 17, 240].map((n) => [true, true, n]) });
+});
+
+test('Regal: Farbe vom Cover, verschieden hohe Bücher, Reihenfolge steht in der Adresse', async ({ page }) => {
+  const items = [['A', 'blue', 100, 4], ['B', 'blue', 900, 10], ['C', 'yellow', 300, 6], ['D', 'red', 500, null]].map(([title, tone, size, rating]) => ({ id: title, title, tone, size, rating }));
+  await page.route('**/daten', (r) => r.fulfill({ json: { title: 'Alles', order: 'Lesedatum', items } }));
+  await page.goto('/ext/regal/beispiel?ordnung=umfang');
+  const order = () => spines(page).evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')[0]).join(''));
+  await expect(spines(page)).toHaveCount(4);
+  const sort = page.getByLabel('Sortieren');
+  await expect(sort).toHaveValue('umfang');
+  expect(await order()).toBe('BDCA');
+  await sort.selectOption('sterne');
+  expect(await order()).toBe('BCAD');
+  expect(page.url()).toMatch(/beispiel\?ordnung=sterne$/);
+  await sort.selectOption({ label: 'Lesedatum' });
+  expect(await order()).toBe('ABCD');
+  expect(page.url()).toMatch(/beispiel$/);
+  const tones = await page.locator('.spine-body').evaluateAll((all) => all.map((el) => el.classList[1]));
+  expect([tones[0], tones[1], tones[3]]).toEqual(['spine--blue', 'spine--blue', 'spine--red']);
+  expect(tones[2]).not.toBe('spine--yellow');
+  await page.goto('/#/regal');
+  await expect(spines(page)).toHaveCount(64);
+  const fronts = await spines(page).evaluateAll((all) => all.map((g) => { const h = g.querySelector('.spine-front').height.baseVal.value; return [h, h + Number(g.getAttribute('transform').match(/ ([\d.]+)\)/)[1])]; }));
+  expect(new Set(fronts.map(([h]) => h)).size).toBeGreaterThan(4);
+  // Oben verschieden, unten auf einer Linie.
+  expect(new Set(fronts.map(([, bottom]) => bottom)).size).toBe(1);
+});
+
+test('Regal: Jahresrückblick mit Seiten je Monat, Favorit, dickstem Buch und häufigstem Autor', async ({ page }) => {
+  await page.goto('/#/regal');
+  const review = page.getByRole('region', { name: 'Jahresrückblick' });
+  await expect(review.getByText('Seiten pro Monat')).toBeVisible();
+  await expect(review.locator('.review-fact')).toHaveText([/Favorit\s*Momo/, /Dickstes Buch\s*Krieg und Frieden\s*1\.536 Seiten/, /Am meisten gelesen von\s*Franz Kafka\s*4 Bücher/]);
+  await page.goto('/#/regal/filme');
+  await expect(spines(page)).toHaveCount(16);
+  await expect(review).toHaveCount(0);
+});
+
+test('Regal: Besucher empfehlen etwas, der Besitzer sieht es und hakt es ab', async ({ page }) => {
+  const sent = [];
+  await page.route('**/vorschlag', (r) => { sent.push(r.request().postDataJSON()); return sent.length > 1 ? r.fulfill({ status: 429, json: { error: 'Zu viele Versuche.' } }) : r.fulfill({ status: 204 }); });
+  await page.route('**/api/shares/**', (r) => { if (r.request().method() === 'GET') return r.fallback(); sent.push(`${r.request().method()} ${new URL(r.request().url()).pathname} ${r.request().postData() ?? ''}`.trim()); return r.fulfill({ status: 204 }); });
+  await page.goto('/ext/regal/beispiel');
+  await page.getByLabel('Titel des Buchs').fill('Der Vorleser');
+  await page.getByLabel('Dein Name').fill('Uli');
+  await page.getByRole('button', { name: 'Empfehlen' }).click();
+  await expect(page.getByText('Danke! „Der Vorleser“ ist angekommen.')).toBeVisible();
+  await page.getByLabel('Titel des Buchs').fill('Noch eins');
+  await page.getByLabel('Dein Name').fill('Uli');
+  await page.getByRole('button', { name: 'Empfehlen' }).click();
+  await expect(page.getByText('Zu viele Versuche.')).toBeVisible();
+  await expect(page.getByLabel('Titel des Buchs')).toHaveValue('Noch eins');
+  expect(sent[0]).toEqual({ title: 'Der Vorleser', by: '', name: 'Uli', message: '', website: '' });
+  await page.goto('/#/teilen');
+  await page.locator('[data-tip="7"]').getByRole('button', { name: 'Erledigt' }).click();
+  await expect(page.getByRole('heading', { name: 'Empfehlungen' })).toHaveCount(0);
+  await page.goto('/#/teilen?was=tag/2');
+  await page.getByLabel('Besucher dürfen dir etwas empfehlen').uncheck();
+  await expect.poll(() => sent.slice(2)).toEqual(['DELETE /api/shares/tipps/7', 'PUT /api/shares/1 {"tips":false}']);
 });
 
 test('Regal mit Filmen: DVD-Hüllen gleich breit, Staffeln als breite Box, jede wählbar', async ({ page }) => {
@@ -596,7 +655,7 @@ test('Regale teilen: auswählen, Vorschau, Link erzeugen, zurückziehen', async 
     return req.method() === 'POST' ? r.fulfill({ json: { id: 9, what: 'jahr/2026', path: '/ext/regal/neu' } }) : r.fulfill({ status: 204 });
   });
   await page.goto('/#/teilen');
-  await expect(page.locator('#main h2')).toHaveText(['Öffentlich', 'Gelesen', 'Tags']);
+  await expect(page.locator('#main h2')).toHaveText(['Empfehlungen', 'Öffentlich', 'Gelesen', 'Tags']);
   await page.getByText('3 weitere').click();
   await expect(page.getByRole('link', { name: 'Tag 9' })).toBeVisible();
   await page.locator('#main').getByRole('link', { name: '2026' }).click();
@@ -616,7 +675,7 @@ test('Regal als Poster: Format, Ausrichtung und Papier wählbar, PDF in genauer 
   await page.setViewportSize(desktop);
   await page.route('**/api/shares/vorschau?*', async (r) => { const { FILMS } = await import('./shelf-data.js'); await r.fulfill({ json: FILMS }); });
   await page.goto('/#/teilen?was=tag/1');
-  await page.getByRole('button', { name: 'Als Poster' }).click();
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
   const dialog = page.getByRole('dialog', { name: 'Als Poster' });
   const sheet = dialog.getByRole('img', { name: 'Vorschau des Posters' });
   const ratio = async () => { await expect(sheet).toBeVisible(); return sheet.evaluate((el) => el.naturalHeight / el.naturalWidth); };
@@ -653,9 +712,27 @@ test('Regal als Poster: Format, Ausrichtung und Papier wählbar, PDF in genauer 
   // Die Wahl gilt auch beim nächsten Mal, und Escape schließt nach dem Sichern.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Als Poster' }).click();
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
   await expect(dialog.getByLabel('Breite in cm')).toHaveValue('20');
   expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
+test('Regal als Story: Bild mit 1080 × 1920 Punkten, in der Reihenfolge der Vorschau', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/#/teilen?was=tag/2');
+  await page.getByLabel('Sortieren').selectOption('sterne');
+  await expect(page.getByRole('link', { name: 'Seite öffnen' })).toHaveAttribute('href', '/ext/regal/beispiel?ordnung=sterne');
+  await page.getByRole('button', { name: 'Als Poster oder Story' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Als Poster' });
+  await expect(dialog.getByLabel('Reihenfolge')).toHaveValue('sterne');
+  await dialog.getByLabel('Format').selectOption('story');
+  await expect(dialog.getByText('Bild mit 1080 × 1920 Punkten.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'PDF zum Drucken' })).toBeHidden();
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Bild sichern' }).click()]);
+  expect(file.suggestedFilename()).toBe('story-gelesen-2026.jpg');
+  const jpg = await readFile(await file.path());
+  const head = jpg.indexOf(Buffer.from([0xff, 0xc0]));
+  expect([jpg.readUInt16BE(head + 7), jpg.readUInt16BE(head + 5)]).toEqual([1080, 1920]);
 });
 
 test('Regal als Poster: jede Menge passt auf jedes Blatt', async ({ page }) => {

@@ -16,7 +16,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::{secrets::{fingerprint, token}, AppError, AppResult, CurrentUser, Kit};
+use crate::{secrets::{fingerprint, token}, share_tips, AppError, AppResult, CurrentUser, Kit};
 
 const PAGE: &str = include_str!("share.html");
 const MAX_SHARES: i64 = 200;
@@ -46,7 +46,19 @@ pub struct Shelf {
     pub look: Look,
     /// Einzahl und Mehrzahl, z. B. `["Film", "Filme"]`.
     pub nouns: [&'static str; 2],
+    /// Name der Reihenfolge, in der die Werke kommen, z. B. „Lesedatum“.
+    pub order: Option<&'static str>,
+    /// Nur bei einem Jahr: Zahlen für den Rückblick unter dem Regal.
+    pub review: Option<Review>,
     pub items: Vec<ShelfItem>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Review {
+    /// Umfang je Monat, Januar zuerst.
+    pub months: [i64; 12],
+    /// `id` des Werks, das der Nutzer selbst zum Favoriten gemacht hat. Ohne Angabe zählt das mit den meisten Sternen.
+    pub favorite: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -61,6 +73,8 @@ pub struct ShelfItem {
     /// Adresse des Bildes. Sie muss ohne Anmeldung erreichbar sein, also aus `img_sources` oder unter `/ext`.
     pub cover: Option<String>,
     pub note: Option<String>,
+    /// Farbe des Covers aus `tone::tone`. Ohne Angabe wählt das Regal selbst eine.
+    pub tone: Option<&'static str>,
 }
 
 type Load = Arc<dyn Fn(Kit, i64, String) -> Pin<Box<dyn Future<Output = AppResult<Shelf>> + Send>> + Send + Sync>;
@@ -69,7 +83,7 @@ type Load = Arc<dyn Fn(Kit, i64, String) -> Pin<Box<dyn Future<Output = AppResul
 /// `Ext::open(shares.links())` für die öffentliche Seite unter `/ext/regal/{token}`.
 #[derive(Clone)]
 pub struct Shares {
-    kit: Kit,
+    pub(crate) kit: Kit,
     load: Load,
 }
 
@@ -85,12 +99,12 @@ impl Shares {
 
     /// Hinter der Anmeldung: `GET` und `POST /shares`, `DELETE /shares/{id}`, Vorschau unter `GET /shares/vorschau?what=`.
     pub fn routes(&self) -> Router {
-        Router::new().route("/shares", get(list).post(create)).route("/shares/vorschau", get(preview)).route("/shares/{id}", delete(remove)).with_state(self.clone())
+        Router::new().route("/shares", get(list).post(create)).route("/shares/vorschau", get(preview)).route("/shares/{id}", delete(remove).put(change)).merge(share_tips::routes()).with_state(self.clone())
     }
 
     /// Öffentlich: die Seite und ihre Daten.
     pub fn links(&self) -> Router {
-        Router::new().route("/regal/{token}", get(page)).route("/regal/{token}/daten", get(data)).with_state(self.clone())
+        Router::new().route("/regal/{token}", get(page)).route("/regal/{token}/daten", get(data)).merge(share_tips::links()).with_state(self.clone())
     }
 
     async fn shelf(&self, token: &str) -> AppResult<Shelf> {
@@ -111,18 +125,19 @@ struct Row {
     what: String,
     sealed: String,
     created_at: i64,
+    tips: bool,
 }
 
 impl Row {
     /// Ohne lesbaren Schlüssel fehlt nur der Pfad. Der Link selbst geht weiter und lässt sich zurückziehen.
     fn out(&self, kit: &Kit, user: i64) -> Value {
         let path = kit.secrets.open(&purpose(user), &self.sealed).ok().map(|token| format!("/ext/regal/{token}"));
-        json!({ "id": self.id, "what": self.what, "path": path, "created_at": self.created_at })
+        json!({ "id": self.id, "what": self.what, "path": path, "created_at": self.created_at, "tips": self.tips })
     }
 }
 
 async fn list(State(shares): State<Shares>, user: CurrentUser) -> AppResult<Json<Vec<Value>>> {
-    let rows: Vec<Row> = sqlx::query_as("SELECT id, what, sealed, created_at FROM kit_shares WHERE user_id = ? ORDER BY created_at DESC, id DESC")
+    let rows: Vec<Row> = sqlx::query_as("SELECT id, what, sealed, created_at, COALESCE((SELECT tips FROM kit_share_options WHERE share_id = kit_shares.id), 0) AS tips FROM kit_shares WHERE user_id = ? ORDER BY created_at DESC, id DESC")
         .bind(user.id)
         .fetch_all(&shares.kit.db)
         .await?;
@@ -146,7 +161,7 @@ async fn create(State(shares): State<Shares>, user: CurrentUser, Json(input): Js
     }
     (shares.load)(kit.clone(), user.id, input.what.clone()).await?;
     let token = token()?;
-    sqlx::query(
+    let new = sqlx::query(
         "INSERT INTO kit_shares (user_id, what, hash, sealed) SELECT ?1, ?2, ?3, ?4
          WHERE (SELECT COUNT(*) FROM kit_shares WHERE user_id = ?1) < ?5 ON CONFLICT (user_id, what) DO NOTHING",
     )
@@ -157,13 +172,33 @@ async fn create(State(shares): State<Shares>, user: CurrentUser, Json(input): Js
     .bind(MAX_SHARES)
     .execute(&kit.db)
     .await?;
-    let row: Option<Row> = sqlx::query_as("SELECT id, what, sealed, created_at FROM kit_shares WHERE user_id = ? AND what = ?")
+    // Neue Links nehmen Empfehlungen an, bis der Nutzer es abschaltet. Bestehende bleiben, wie sie sind.
+    if new.rows_affected() > 0 {
+        sqlx::query("INSERT INTO kit_share_options (share_id, tips) SELECT id, 1 FROM kit_shares WHERE user_id = ? AND what = ?").bind(user.id).bind(&input.what).execute(&kit.db).await?;
+    }
+    let row: Option<Row> = sqlx::query_as("SELECT id, what, sealed, created_at, COALESCE((SELECT tips FROM kit_share_options WHERE share_id = kit_shares.id), 0) AS tips FROM kit_shares WHERE user_id = ? AND what = ?")
         .bind(user.id)
         .bind(&input.what)
         .fetch_optional(&kit.db)
         .await?;
     let row = row.ok_or_else(|| AppError::bad(format!("Mehr als {MAX_SHARES} Links gehen nicht. Ziehe zuerst einen alten zurück.")))?;
     Ok(Json(row.out(kit, user.id)))
+}
+
+#[derive(Deserialize)]
+struct Change {
+    /// Dürfen Besucher etwas empfehlen?
+    tips: bool,
+}
+
+async fn change(State(shares): State<Shares>, user: CurrentUser, Path(id): Path<i64>, Json(input): Json<Change>) -> AppResult<StatusCode> {
+    let done = sqlx::query("INSERT INTO kit_share_options (share_id, tips) SELECT id, ?3 FROM kit_shares WHERE id = ?1 AND user_id = ?2 ON CONFLICT (share_id) DO UPDATE SET tips = excluded.tips")
+        .bind(id)
+        .bind(user.id)
+        .bind(input.tips)
+        .execute(&shares.kit.db)
+        .await?;
+    if done.rows_affected() == 0 { Err(AppError::NotFound) } else { Ok(StatusCode::NO_CONTENT) }
 }
 
 async fn remove(State(shares): State<Shares>, user: CurrentUser, Path(id): Path<i64>) -> AppResult<StatusCode> {
@@ -194,6 +229,16 @@ async fn page(State(shares): State<Shares>, Path(token): Path<String>) -> AppRes
     Ok((status, headers, Html(html)).into_response())
 }
 
-async fn data(State(shares): State<Shares>, Path(token): Path<String>) -> AppResult<Json<Shelf>> {
-    Ok(Json(shares.shelf(&token).await?))
+/// Das Regal und ob es Empfehlungen annimmt.
+#[derive(Serialize)]
+struct Public {
+    #[serde(flatten)]
+    shelf: Shelf,
+    tips: bool,
+}
+
+async fn data(State(shares): State<Shares>, Path(token): Path<String>) -> AppResult<Json<Public>> {
+    let shelf = shares.shelf(&token).await?;
+    let tips: Option<bool> = sqlx::query_scalar("SELECT o.tips FROM kit_share_options o JOIN kit_shares s ON s.id = o.share_id WHERE s.hash = ?").bind(fingerprint(&token)).fetch_optional(&shares.kit.db).await?;
+    Ok(Json(Public { shelf, tips: tips.unwrap_or(false) }))
 }

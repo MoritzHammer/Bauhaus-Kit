@@ -10,6 +10,9 @@
 .shelf-legend svg { flex: none; width: 16px; height: 12px; fill: var(--ink); }
 .shelf-legend .shelf-legend-best { fill: var(--yellow); stroke: var(--ink); overflow: visible; }
 
+.shelf-sort { display: inline-flex; align-items: center; gap: var(--space-2); }
+.shelf-sort .select { width: auto; }
+
 .shelf-main { display: grid; gap: var(--space-5); align-items: start; }
 .shelf-main > * { min-width: 0; }
 .shelf-stage { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); min-height: 240px; }
@@ -32,8 +35,7 @@
 .spine-text--display { font-family: var(--font-display); font-weight: 900; }
 .spine--red, .shelf-cap--red { --tone: var(--red); --on-tone: var(--on-color); }
 .spine--blue, .shelf-cap--blue { --tone: var(--blue); --on-tone: var(--on-color); }
-.spine--green { --tone: var(--green); --on-tone: var(--on-color); }
-.spine--yellow, .shelf-cap--yellow { --tone: var(--yellow); --on-tone: var(--on-yellow); }
+.spine--green, .shelf-cap--green { --tone: var(--green); --on-tone: var(--on-color); }
 .spine--ink { --tone: var(--ink); --on-tone: var(--paper); }
 .spine--ink .spine-front, .spine--ink .spine-side { stroke: var(--paper); stroke-width: 0.5; }
 .spine--paper { --tone: var(--surface-2); --on-tone: var(--ink); }
@@ -108,3 +110,16 @@
 .sheet-title { font-family: var(--font-display); font-weight: 900; }
 .sheet-owner { font-family: var(--font-serif); font-style: italic; }
 .sheet-small { fill: var(--muted); font-family: var(--font-sans); font-weight: 600; }
+
+/* Jahresrückblick und Empfehlungen, siehe shelf-review.js und shelf-tips.js */
+.shelf-review, .shelf-tips { padding-top: var(--space-5); border-top: 3px solid var(--ink); }
+/* Die Überschrift des Diagramms ordnet sich dem Jahresrückblick unter. */
+.shelf-review figcaption { font-family: inherit; font-size: var(--text-sm); font-weight: 700; text-transform: none; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-6); align-items: start; }
+.review-facts { display: grid; gap: var(--space-4); }
+.review-fact { display: flex; align-items: center; gap: var(--space-3); }
+.review-fact > div:last-child { min-width: 0; }
+.review-cover { flex: none; width: 56px; }
+.review-title { font-family: var(--font-serif); font-size: var(--text-lg); line-height: 1.2; overflow-wrap: anywhere; }
+.tip-row { flex-wrap: wrap; }
+.tip-message { font-size: var(--text-md); overflow-wrap: anywhere; }

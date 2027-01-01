@@ -51,9 +51,9 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
 | Konto löschen | keiner | `deleteAccountBlock()` als letzter Block unter Konto | nichts |
 | Formen | schon in `components.css` | `emptyState({ title, text, action })` für leere Seiten, `posterShapes(titel)` in `.poster` für fehlende Bilder, `shapes(text, { cols, rows })` für beides selbst gebaut | nichts |
-| Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, items }, { signal })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Gelb bei `rating` 10 | nichts |
+| Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, order, review, items }, { signal, sort, onSort })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Farbe nach `tone` des Covers, Gelb nur als Zeichen bei `rating` 10. Sortieren ist dabei, `order` benennt die mitgelieferte Reihenfolge. Mit `review` steht ein Jahresrückblick darunter, der braucht `charts.css` | nichts |
 | Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
-| Regal als Poster | `shelf.css` | in `sharesView` schon dabei („Als Poster“), sonst `openPoster(daten)` aus `shelf-poster.js` mit denselben Daten wie `mountShelf`: PDF in 300 dpi oder Bild, DIN A4 bis A1, Rahmengrößen und eigene Maße | nichts |
+| Regal als Poster | `shelf.css` | in `sharesView` schon dabei („Als Poster“), sonst `openPoster(daten)` aus `shelf-poster.js` mit denselben Daten wie `mountShelf`: PDF in 300 dpi oder Bild, DIN A4 bis A1, Rahmengrößen und eigene Maße, dazu 9:16 für Storys | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
 Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
@@ -121,7 +121,10 @@ let api = api.merge(shares.routes());
 - `load` läuft mit dem Nutzer, dem der Link gehört, und filtert wie jede andere Abfrage nach ihm.
 - Bilder müssen ohne Anmeldung erreichbar sein: aus `img_sources` oder über eine eigene Route, die mit `Ext::open` dazukommt.
 - Styles und Skripte der Seite liegen unter `/kit/`. Am Proxy braucht es dafür neben `^/ext/.*$` auch `^/kit/.*$` als Ausnahme. Dort liegt nur der öffentliche Code des Kits.
-- Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit.
+- `tone` je Werk ist die Farbe seines Covers: `bauhaus_kit::tone::tone(&bild)` (Merkmal `images`) liefert sie aus einer kleinen Fassung. Einmal berechnen und speichern, nicht bei jedem Aufruf. Ohne `tone` wählt das Regal selbst.
+- `review` nur bei einem Jahr setzen: `Review { months, favorite }`. Dickstes Werk, häufigster Name und Bestbewertetes ergeben sich im Browser.
+- Besucher können etwas empfehlen, ohne sich anzumelden. Neue Links nehmen Empfehlungen an, der Nutzer schaltet das in der Vorschau ab. Sie stehen unter „Regale teilen“, `tipHref(tip)` gibt dort einen Knopf „Suchen“ dazu.
+- Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit. Empfehlungen nimmt sie unter `<Seite>/vorschlag` an, wenn die Daten `tips: true` enthalten.
 
 ### Benachrichtigungen
 
@@ -163,6 +166,12 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.16 auf 0.17
+
+- Wer `Shelf` und `ShelfItem` selbst zusammensetzt, ergänzt `order`, `review` und `tone`, zunächst mit `None`.
+- Bindet die App `shelf.css` ein und setzt `review`, braucht ihre `index.html` auch `charts.css`.
+- Zwei neue Tabellen (`kit_share_options`, `kit_share_tips`) legt das Kit beim Start an. Bestehende Links nehmen keine Empfehlungen an, bis der Nutzer es einschaltet.
 
 ### Von 0.15 auf 0.16
 
