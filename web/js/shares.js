@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { $, html, render } from './dom.js';
 import { emptyState } from './shapes.js';
 import { mountShelf } from './shelf.js';
+import { openPoster } from './shelf-poster.js';
 import { confirmDialog, openModal, toast } from './ui.js';
 
 const SHOWN = 6;
@@ -75,10 +76,12 @@ export const sharesView = ({ groups, route = '#/teilen', nouns = ['Buch', 'Büch
         ${link.path ? html`<button type="button" class="btn btn--primary" data-act="send">Link verschicken</button><a class="btn" href="${link.path}" target="_blank" rel="noopener">Seite öffnen</a>` : ''}
         ${more ? html`<button type="button" class="btn" data-act="more">QR-Code und Ablauf</button>` : ''}
         <button type="button" class="btn btn--quiet" data-act="stop">Nicht mehr teilen</button>`
-        : data.items.length ? html`<button type="button" class="btn btn--primary" data-act="create">Öffentlich teilen</button>` : ''}</div>`);
+        : data.items.length ? html`<button type="button" class="btn btn--primary" data-act="create">Öffentlich teilen</button>` : ''}
+        ${data.items.length ? html`<button type="button" class="btn" data-act="poster">Als Poster</button>` : ''}</div>`);
     draw();
     const acts = {
       create: async () => { link = await store.create(what); draw(); if (link.path) await sendLink(link.path, name); },
+      poster: () => openPoster(data),
       send: () => sendLink(link.path, name),
       more: () => more(link, name, { onRemoved: () => { link = null; draw(); } }),
       stop: async () => {
