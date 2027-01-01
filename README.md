@@ -51,6 +51,8 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
 | Konto löschen | keiner | `deleteAccountBlock()` als letzter Block unter Konto | nichts |
 | Formen | schon in `components.css` | `emptyState({ title, text, action })` für leere Seiten, `posterShapes(titel)` in `.poster` für fehlende Bilder, `shapes(text, { cols, rows })` für beides selbst gebaut | nichts |
+| Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, items }, { signal })`: Werke als Buchrücken, Breite nach `size`, Lesezeichen bei `rating` 10 | nichts |
+| Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
 Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(account_routes(kit.clone(), env!("CARGO_PKG_VERSION")))`. `ADMIN_USER` legt fest, wer die Verwaltung sieht. Aufbau und Regeln: `RULES.md`, Abschnitte 3 und 4.
@@ -67,6 +69,7 @@ Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(acc
 | Abrufe fremder Dienste | Feature `fetch`, `Fetcher::new(&kit)`, dann `json` mit Zwischenspeicher oder `bytes` | nichts |
 | Zugangsschlüssel | `Ext::new(kit).scope("lesen", "Filme lesen", routen)`, `.merge(ext.routes())`, dann `app_with_ext` statt `app` | `keysBlock()`, Ausnahme für `/ext` am Proxy |
 | Benachrichtigungen | Feature `notify`, siehe unten | `notifyPage()`, `PUBLIC_URL` |
+| Regale teilen | `Shares::new(kit, \|kit, user_id, what\| async move { … })`, siehe unten | `sharesView`, Ausnahmen für `/ext` und `/kit` am Proxy |
 | Passwörter verschlüsseln | `kit.secrets.seal("caldav/7", klartext)` und `open` mit demselben Zweck, darin die Nummer des Nutzers | `SECRET_KEY` oder `secret.key` |
 | Dienste im Heimnetz | `Fetcher::send(Call { … })` erreicht zusätzlich die Adressen aus `LAN_SERVICES` | Feature `fetch` |
 | Grenze für Anfragen | `kit.limiter.hit(GRENZE, absender)` mit einer eigenen `Limit` | nichts |
@@ -91,6 +94,33 @@ access_control:
 Alles unter `/ext` prüft die App selbst. Eine Anfrage sieht so aus: `curl -H "Authorization: Bearer <Schlüssel>" https://filme.example.org/ext/entries`. Ohne die Ausnahme läuft die App normal weiter, nur diese Zugänge gehen nicht.
 
 Widgets, die eine Seite einbetten und keine Kopfzeile senden können, gehen damit nicht. Ein Schlüssel in der Adresse stünde in Protokollen und Verläufen.
+
+### Regale öffentlich teilen
+
+Ein Nutzer wählt ein Jahr, eine Liste oder ein Tag aus, sieht die Vorschau und verschickt einen Link. Was sich teilen lässt, legt die App fest. `what` ist ihre eigene Kennung dafür:
+
+```rust
+let shares = Shares::new(kit.clone(), |kit, user_id, what| async move {
+    let Some(year) = what.strip_prefix("jahr/") else { return Err(AppError::NotFound) };
+    let items = films_of_year(&kit.db, user_id, year).await?;   // Vec<ShelfItem>, size in Minuten
+    Ok(Shelf { owner: Some("Moritz".into()), title: "Gesehen".into(), mark: Some(year.into()), unit: "Minuten", nouns: ["Film", "Filme"], items })
+});
+let ext = Ext::new(kit.clone()).open(shares.links());
+let api = api.merge(shares.routes());
+```
+
+```js
+{ path: '/teilen', tab: 'mehr', title: 'Regale teilen', view: sharesView({
+  nouns: ['Film', 'Filme'],
+  groups: async ({ signal }) => [{ label: 'Gesehen', items: (await api.get('/api/years', { signal })).map((y) => ({ what: `jahr/${y.year}`, label: String(y.year), count: y.count })) }],
+}) }
+```
+
+- Die Seite liegt unter `/ext/regal/<Link>`, ist immer aktuell und zeigt nur, was in `Shelf` steht. Zurückgezogen antwortet sie sofort mit 404.
+- `load` läuft mit dem Nutzer, dem der Link gehört, und filtert wie jede andere Abfrage nach ihm.
+- Bilder müssen ohne Anmeldung erreichbar sein: aus `img_sources` oder über eine eigene Route, die mit `Ext::open` dazukommt.
+- Styles und Skripte der Seite liegen unter `/kit/`. Am Proxy braucht es dafür neben `^/ext/.*$` auch `^/kit/.*$` als Ausnahme. Dort liegt nur der öffentliche Code des Kits.
+- Eine App mit eigenem Server liefert dieselben Daten unter `<Seite>/daten` und gibt `sharesView` ihre Endpunkte als `store` mit.
 
 ### Benachrichtigungen
 
@@ -132,6 +162,10 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.13 auf 0.14
+
+Nichts zu ändern. Regal und Teilen sind neu und wirken erst, wenn eine App sie einbindet.
 
 ### Von 0.12 auf 0.13
 

@@ -325,7 +325,7 @@ test('Mehr: Konto oben, Gruppen der App, Abmelden zuletzt, Aktionen und Untersei
   // Ohne Server bleiben Darstellung und Einstellungen da.
   await page.route('**/api/me', (r) => r.abort());
   await page.goto('/?neu#/mehr');
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(7);
 });
 
 test('Hauptziel aus einer Funktion wird markiert', async ({ page }) => {
@@ -496,7 +496,105 @@ test('Diagramme: Werte als Text, alle Tage des Jahres, Höhe nach Wert', async (
   expect(leap).toBe(366);
 });
 
-const views = ['#/', '#/werk', '#/statistik', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
+const spines = (page) => page.locator('.spine');
+const picked = (page) => page.locator('.shelf-pick-title');
+
+test('Regal: jedes Werk einzeln wählbar, mit Tasten und Pfeilen, Breite nach Umfang', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.goto('/ext/regal/beispiel');
+  await expect(spines(page)).toHaveCount(64);
+  await expect(page.getByRole('option', { name: 'Momo, Michael Ende, 304 Seiten, 5 von 5 Sternen', exact: true })).toBeVisible();
+  // Jeder Rücken trifft an seiner Mitte sich selbst, auch der schmalste.
+  const missed = await page.evaluate(() => [...document.querySelectorAll('.spine')].filter((g) => {
+    g.scrollIntoView({ block: 'center' });
+    const r = g.querySelector('.spine-front').getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.spine') !== g;
+  }).length);
+  expect(missed).toBe(0);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole('option', { name: /^Krieg und Frieden,/ }).locator('.spine-text').first().click();
+  await expect(picked(page)).toHaveText('Krieg und Frieden');
+  await expect(page.locator('.spine[aria-selected="true"]')).toHaveCount(1);
+  await page.getByRole('listbox').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(picked(page)).toHaveText('Effi Briest');
+  await page.keyboard.press('End');
+  await expect(picked(page)).toHaveText('Malina II');
+  await expect(page.getByRole('button', { name: 'Nächstes Werk' })).toBeDisabled();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Home');
+  await expect(picked(page)).toHaveText('Der Prozess');
+  const width = (name) => page.getByRole('option', { name }).locator('.spine-front').evaluate((el) => el.width.baseVal.value);
+  expect(await width(/^Der Zauberberg,/)).toBeGreaterThan(2 * await width(/^Die Verwandlung,/));
+  expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
+test('Regal: Nachbarn in verschiedenen Farben, fünf Sterne nie auf Gelb, Reihen vollständig', async ({ page }) => {
+  await page.goto('/#/regal');
+  await expect(spines(page)).toHaveCount(64);
+  const got = await page.evaluate(async () => {
+    const tones = [...document.querySelectorAll('.spine-body')].map((el) => el.classList[1]);
+    const { shelfRows } = await import('/kit/js/shelf.js');
+    const flat = [1, 2, 3, 17, 240].map((n) => shelfRows(Array.from({ length: n }, (_, i) => 15 + ((i * 7) % 40)), 300)).map((rows) => [rows.every((r) => r.length), rows.flat().map((b) => b.i).every((v, i) => v === i), rows.flat().length]);
+    return { clash: tones.some((t, i) => t === tones[i - 1]), best: [...document.querySelectorAll('.spine--yellow .spine-ribbon')].length, flat };
+  });
+  expect(got).toEqual({ clash: false, best: 0, flat: [1, 2, 3, 17, 240].map((n) => [true, true, n]) });
+});
+
+test('Regal: gewähltes Werk bleibt am Handy sichtbar, große Regale auf Wunsch ganz', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.route('**/daten', (r) => r.fulfill({ json: { title: 'Alles', items: Array.from({ length: 300 }, (_, i) => ({ id: `${i}`, title: `<b>Werk ${i}</b>` })) } }));
+  await page.goto('/ext/regal/beispiel');
+  await expect(spines(page)).toHaveCount(240);
+  for (let i = 0; i < 40; i++) await page.getByRole('button', { name: 'Nächstes Werk' }).click();
+  await expect(picked(page)).toHaveText('<b>Werk 40</b>');
+  await expect(async () => {
+    const [book, pick] = [await page.locator('.spine[aria-selected="true"] .spine-front').boundingBox(), await page.locator('.shelf-pick').boundingBox()];
+    expect(pick.y + pick.height).toBeLessThanOrEqual(845);
+    expect(book.y).toBeGreaterThan(0);
+    expect(book.y + book.height).toBeLessThan(pick.y);
+  }).toPass();
+  await page.getByRole('button', { name: 'Alle 300 anzeigen' }).click();
+  await expect(spines(page)).toHaveCount(300);
+});
+
+test('Regal: toter Link und Ausfall sagen, was los ist', async ({ page }) => {
+  let status = 404;
+  await page.route('**/daten', (r) => r.fulfill({ status, json: {} }));
+  await page.goto('/ext/regal/beispiel');
+  await expect(page.getByText('Dieses Regal gibt es nicht mehr')).toBeVisible();
+  status = 502;
+  await page.reload();
+  await expect(page.getByText('Das Regal lädt nicht')).toBeVisible();
+});
+
+test('Regale teilen: auswählen, Vorschau, Link erzeugen, zurückziehen', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sent = [];
+  await page.route('**/api/shares**', (r) => {
+    const req = r.request();
+    if (req.method() === 'GET') return r.fallback();
+    sent.push(`${req.method()} ${new URL(req.url()).pathname} ${req.postData() ?? ''}`.trim());
+    return req.method() === 'POST' ? r.fulfill({ json: { id: 9, what: 'jahr/2026', path: '/ext/regal/neu' } }) : r.fulfill({ status: 204 });
+  });
+  await page.goto('/#/teilen');
+  await expect(page.locator('#main h2')).toHaveText(['Öffentlich', 'Gelesen', 'Tags']);
+  await page.getByText('3 weitere').click();
+  await expect(page.getByRole('link', { name: 'Tag 9' })).toBeVisible();
+  await page.locator('#main').getByRole('link', { name: '2026' }).click();
+  await expect(page.getByText('Das siehst nur du.')).toBeVisible();
+  await expect(spines(page)).toHaveCount(64);
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Öffentlich teilen' }).click();
+  await expect(page.getByText('Link kopiert.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/ext\/regal\/neu$/);
+  await page.getByRole('button', { name: 'Nicht mehr teilen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Nicht mehr teilen' }).click();
+  await expect(page.getByText('Das siehst nur du.')).toBeVisible();
+  expect(sent).toEqual(['POST /api/shares {"what":"jahr/2026"}', 'DELETE /api/shares/9']);
+});
+
+const views = ['#/', '#/werk', '#/statistik', '#/regal', '#/regal/filme', '#/teilen', '#/teilen?was=jahr/2026', 'ext/regal/beispiel', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
   designTests(test, expect, views, { prepare: (page) => page.addInitScript(() => localStorage.setItem('mh_bunt', '1')) });
