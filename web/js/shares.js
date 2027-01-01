@@ -53,7 +53,7 @@ export const sharesView = ({ groups, route = '#/teilen', nouns = ['Buch', 'Büch
   render(root, html`${back ? html`<a class="settings-back shares-back" href="${back.href}"><span aria-hidden="true">←</span> ${back.label}</a>` : ''}
     <div class="page-head"><h1 class="section-title">${title}</h1></div>
     <div class="stack stack--loose narrow">
-      <p class="body-copy">Wähle aus, was du zeigen willst. Du siehst zuerst die Vorschau, öffentlich wird es erst mit dem Link.</p>
+      <p class="body-copy">Wähle aus, was du zeigen willst. Aus der Vorschau machst du ein Poster oder einen Link zum Verschicken. Öffentlich wird es erst mit dem Link.</p>
       ${active.length ? html`<section class="stack stack--tight"><h2 class="shelf-title">Öffentlich</h2><ul class="list">${active.map((i) => row(i, i.group))}</ul></section>` : ''}
       ${filled.map((g) => html`<section class="stack stack--tight"><h2 class="shelf-title">${g.label}</h2><ul class="list">${g.items.slice(0, SHOWN).map((i) => row(i))}</ul>${g.items.length > SHOWN ? rest(g) : ''}</section>`)}
       ${filled.length ? '' : emptyState({ title: 'Noch nichts zu teilen', text: `Sobald du ${nouns[1]} eingetragen hast, stehen sie hier.` })}
