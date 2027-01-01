@@ -349,7 +349,7 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
             if what != "jahr/2026" {
                 return Err(AppError::NotFound);
             }
-            Ok(Shelf { owner: Some(format!("<b>{user}</b>")), title: "Gesehen {{text}}".into(), mark: Some("2026".into()), unit: "Minuten", look: Look::Dvd, nouns: ["Film", "Filme"], items })
+            Ok(Shelf { owner: Some(format!("<b>{user}</b>")), title: "Gesehen {{text}}".into(), mark: Some("2026".into()), unit: "Minuten", look: Look::Dvd, nouns: ["Film", "Filme"], order: None, review: None, items })
         }
     });
     let app = app_with_ext::<Web>(&kit, shares.routes(), Ext::new(kit.clone()).open(shares.links()));
@@ -379,6 +379,41 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
     assert_eq!(resp.headers()["referrer-policy"], "no-referrer");
     let html = String::from_utf8(axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap().to_vec()).unwrap();
     assert!(html.contains("&lt;/b&gt;: Gesehen {{text}} 2026</title>") && html.contains("content=\"2 Filme\"") && !html.contains("<b>"));
+
+    // Empfehlungen: Neue Links nehmen sie an, nur der Besitzer sieht sie und schaltet sie ab.
+    let tip = |title: &str, website: &str| Some(json!({ "title": title, "name": " Uli\n B. ", "message": "<b>Gut</b>", "website": website }));
+    let send = format!("{path}/vorschlag");
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["tips"], true);
+    assert_eq!(call_ext(&app, None, "POST", "/ext/regal/falsch/vorschlag", tip("Alien", "")).await.0, 404);
+    assert_eq!(call_ext(&app, None, "POST", &send, tip("Alien", "")).await.0, 204);
+    assert_eq!(call_ext(&app, None, "POST", &send, tip("Werbung", "http://x")).await.0, 204);
+    assert_eq!(call_ext(&app, None, "POST", &send, tip(" ", "")).await.0, 400);
+    let (_, tips) = call(&app, "anna", "GET", "/api/shares/tipps", None).await;
+    assert_eq!((tips.as_array().unwrap().len(), &tips[0]["title"], &tips[0]["name"]), (1, &json!("Alien"), &json!("Uli B.")));
+    assert_eq!(call(&app, "ben", "GET", "/api/shares/tipps", None).await.1, json!([]));
+    let one = format!("/api/shares/tipps/{}", tips[0]["id"]);
+    assert_eq!(call(&app, "ben", "DELETE", &one, None).await.0, 404);
+    assert_eq!(call(&app, "anna", "DELETE", &one, None).await.0, 204);
+    let own = format!("/api/shares/{}", anna["id"]);
+    assert_eq!(call(&app, "ben", "PUT", &own, Some(json!({ "tips": false }))).await.0, 404);
+    assert_eq!(call(&app, "anna", "PUT", &own, Some(json!({ "tips": false }))).await.0, 204);
+    assert_eq!(call_ext(&app, None, "POST", &send, tip("Alien", "")).await.0, 404);
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["tips"], false);
+    assert_eq!(call(&app, "anna", "PUT", &own, Some(json!({ "tips": true }))).await.0, 204);
+    for left in [204, 204, 429] {
+        assert_eq!(call_ext(&app, None, "POST", &send, tip("Alien", "")).await.0, left);
+    }
+
+    // Ein zweites Regal: nur als saubere Adresse, nur vom Besitzer. Empfehlungen bleiben davon unberührt.
+    let pair = |url: &str| Some(json!({ "partner": url, "mode": "vergleich" }));
+    assert_eq!(call(&app, "anna", "PUT", &own, pair("https://a.de; script-src */x")).await.0, 400);
+    assert_eq!(call(&app, "ben", "PUT", &own, pair("https://a.de/s/r/x")).await.0, 404);
+    assert_eq!(call(&app, "anna", "PUT", &own, pair("https://a.de/s/r/x?ordnung=farbe")).await.0, 204);
+    let shown = call_ext(&app, None, "GET", &data, None).await.1;
+    assert_eq!((&shown["partner"], &shown["tips"]), (&json!({ "url": "https://a.de/s/r/x", "mode": "vergleich" }), &json!(true)));
+    assert_eq!(call(&app, "anna", "PUT", &own, Some(json!({ "partner": "" }))).await.0, 204);
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["partner"], Value::Null);
+    assert_eq!(call_ext(&app, None, "GET", &format!("{path}/einbetten"), None).await.0, 200);
 
     // In der Datenbank steht der Link nicht lesbar.
     let token = path.rsplit('/').next().unwrap();
