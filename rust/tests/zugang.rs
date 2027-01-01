@@ -339,7 +339,7 @@ async fn push_ist_verschluesselt_und_vergisst_alte_geraete() {
 /// Ein Nutzer teilt ein Regal: Nur sein Link zeigt es, es bleibt aktuell, und zurückgezogen ist es sofort weg.
 #[tokio::test]
 async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
-    use bauhaus_kit::{Shares, Shelf, ShelfItem};
+    use bauhaus_kit::{Look, Shares, Shelf, ShelfItem};
     let kit = Kit::init(testing::config("regal"), &M4).await.unwrap();
     let titles = Arc::new(Mutex::new(vec!["Metropolis"]));
     let now = titles.clone();
@@ -349,7 +349,7 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
             if what != "jahr/2026" {
                 return Err(AppError::NotFound);
             }
-            Ok(Shelf { owner: Some(format!("<b>{user}</b>")), title: "Gesehen {{text}}".into(), mark: Some("2026".into()), unit: "Minuten", nouns: ["Film", "Filme"], items })
+            Ok(Shelf { owner: Some(format!("<b>{user}</b>")), title: "Gesehen {{text}}".into(), mark: Some("2026".into()), unit: "Minuten", look: Look::Dvd, nouns: ["Film", "Filme"], items })
         }
     });
     let app = app_with_ext::<Web>(&kit, shares.routes(), Ext::new(kit.clone()).open(shares.links()));
@@ -369,6 +369,7 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
     let path = anna["path"].as_str().unwrap().to_string();
     let data = format!("{path}/daten");
     assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"][0]["title"], "Metropolis");
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["look"], "dvd");
     titles.lock().unwrap().push("M");
     assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"].as_array().unwrap().len(), 2);
 

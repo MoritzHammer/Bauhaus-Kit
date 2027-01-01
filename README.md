@@ -51,7 +51,7 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
 | Konto löschen | keiner | `deleteAccountBlock()` als letzter Block unter Konto | nichts |
 | Formen | schon in `components.css` | `emptyState({ title, text, action })` für leere Seiten, `posterShapes(titel)` in `.poster` für fehlende Bilder, `shapes(text, { cols, rows })` für beides selbst gebaut | nichts |
-| Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, items }, { signal })`: Werke als Buchrücken, Breite nach `size`, Lesezeichen bei `rating` 10 | nichts |
+| Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, items }, { signal })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Gelb bei `rating` 10 | nichts |
 | Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
 | Inhalts-Tabs | schon in `components.css` | `mountTabs(el, { label, tabs, query })` | nichts |
 
@@ -103,7 +103,7 @@ Ein Nutzer wählt ein Jahr, eine Liste oder ein Tag aus, sieht die Vorschau und 
 let shares = Shares::new(kit.clone(), |kit, user_id, what| async move {
     let Some(year) = what.strip_prefix("jahr/") else { return Err(AppError::NotFound) };
     let items = films_of_year(&kit.db, user_id, year).await?;   // Vec<ShelfItem>, size in Minuten
-    Ok(Shelf { owner: Some("Moritz".into()), title: "Gesehen".into(), mark: Some(year.into()), unit: "Minuten", nouns: ["Film", "Filme"], items })
+    Ok(Shelf { owner: Some("Moritz".into()), title: "Gesehen".into(), mark: Some(year.into()), unit: "Minuten", look: Look::Dvd, nouns: ["Film", "Filme"], items })
 });
 let ext = Ext::new(kit.clone()).open(shares.links());
 let api = api.merge(shares.routes());
@@ -162,6 +162,10 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.14 auf 0.15
+
+`Shelf` hat das neue Feld `look`: `Look::Dvd` für Filme und Serien, sonst `Look::Book`. Wer `mountShelf` selbst füttert, muss nichts ändern.
 
 ### Von 0.13 auf 0.14
 
