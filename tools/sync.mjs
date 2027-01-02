@@ -18,6 +18,7 @@ export function sync(app, { force = false } = {}) {
   for (const f of ['Cargo.toml', 'src']) cpSync(join(KIT, 'rust', f), join(app, 'kit/rust', f), { recursive: true });
   cpSync(join(KIT, 'tools/check.mjs'), join(app, 'kit/check.mjs'));
   cpSync(join(KIT, 'tools/design.mjs'), join(app, 'kit/design.mjs'));
+  cpSync(join(KIT, 'tools/legal.mjs'), join(app, 'kit/legal.mjs'));
   cpSync(join(KIT, 'tools/start.mjs'), join(app, 'kit/start.mjs'));
   cpSync(join(KIT, 'rust/deny.toml'), join(app, 'kit/deny.toml'));
   for (const f of ['RULES.md', 'VERSION']) cpSync(join(KIT, f), join(app, 'kit', f));

@@ -4,6 +4,7 @@ import { initBackground } from '/kit/js/backgrounds.js';
 import { barList, columnChart, kpis, yearHeatmap } from '/kit/js/charts.js';
 import { $, html, render } from '/kit/js/dom.js';
 import { keysBlock } from '/kit/js/keys.js';
+import { legalBlock } from '/kit/js/legal.js';
 import { initLock, lockBlock } from '/kit/js/lock.js';
 import { moreView, setMoreDot } from '/kit/js/more.js';
 import { initNotify, notifyPage } from '/kit/js/notify.js';
@@ -88,7 +89,7 @@ const settings = settingsRoutes({
     ],
   },
   more: [notifyPage()],
-  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, setupBlock(), shortcutsBlock(), versionBlock()] },
+  hilfe: { value: versionValue, blocks: [{ id: 'sec-start', title: 'Erste Schritte', render: text('Mit „+ Eintrag“ legst du los.') }, setupBlock(), shortcutsBlock(), legalBlock(), versionBlock()] },
   verwaltung: { blocks: [backupsBlock(), jobsBlock()] },
 });
 

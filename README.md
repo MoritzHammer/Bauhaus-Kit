@@ -50,6 +50,7 @@ Die Vorlage bringt Bunt, Hintergründe, Einstellungen, Mehr, Suche, Tastenbefehl
 | Zugangsschlüssel | `settings.css` | `keysBlock()` unter Konto | nichts |
 | Benachrichtigungen | `settings.css` | `initNotify()`, dazu `more: [notifyPage()]` in `settingsRoutes` | in `sw.js` `push: true` |
 | Konto löschen | keiner | `deleteAccountBlock()` als letzter Block unter Konto | nichts |
+| Impressum und Datenschutz | schon in `components.css` | `legalBlock()` unter Hilfe, siehe „Impressum und Datenschutz“ | Seiten ohne Anmeldung: `<footer class="wrap legal-links">` mit beiden Links |
 | Formen | schon in `components.css` | `emptyState({ title, text, action })` für leere Seiten, `posterShapes(titel)` in `.poster` für fehlende Bilder, `shapes(text, { cols, rows })` für beides selbst gebaut | nichts |
 | Regal | `shelf.css` | `mountShelf(root, { title, owner, mark, unit, nouns, look, order, review, items }, { signal, sort, onSort })`: Bücher als Buchrücken, Breite nach `size`, mit `look: 'dvd'` Filme als DVD-Hüllen. Farbe nach `tone` des Covers, Gelb nur als Zeichen bei `rating` 10. Sortieren ist dabei, `order` benennt die mitgelieferte Reihenfolge. Mit `review` steht ein Jahresrückblick darunter, der braucht `charts.css` | nichts |
 | Regale teilen | `shelf.css` | `sharesView({ groups, nouns })` als Ansicht für `/teilen`, siehe unten | nichts |
@@ -69,6 +70,7 @@ Einstellungen und Mehr brauchen `GET /api/me`. Am Server liefert das `.merge(acc
 | Import | `import_routes(kit, …)` mit einem eigenen `Importer` | Vorbild `template/src/entries.rs` |
 | Export | `csv_download`, `json_download` | nichts |
 | Abrufe fremder Dienste | Feature `fetch`, `Fetcher::new(&kit)`, dann `json` mit Zwischenspeicher oder `bytes` | nichts |
+| Impressum und Datenschutz | `Legal::new(&kit, include_str!("legal.json"))?`, dann `.merge(legal.routes())` und `Ext::open(legal.links())` | `src/legal.json`, `legalBlock()`, `LEGAL_…` |
 | Zugangsschlüssel | `Ext::new(kit).scope("lesen", "Filme lesen", routen)`, `.merge(ext.routes())`, dann `app_with_ext` statt `app` | `keysBlock()`, Ausnahme für `/ext` am Proxy |
 | Benachrichtigungen | Feature `notify`, siehe unten | `notifyPage()`, `PUBLIC_URL` |
 | Regale teilen | `Shares::new(kit, \|kit, user_id, what\| async move { … })`, siehe unten | `sharesView`, Ausnahmen für `/ext` und `/kit` am Proxy |
@@ -163,6 +165,35 @@ notify.send(user_id, notice).await?;
 
 `once` verhindert, dass dieselbe Sache zweimal kommt, auch nach einem Neustart. In der Ruhezeit wartet die Meldung bis zum Ende, mit `skip_when_quiet` entfällt sie.
 
+### Impressum und Datenschutz
+
+Das Kit liefert `/ext/impressum` und `/ext/datenschutz` ohne Anmeldung, am Proxy genügt die Ausnahme für `/ext`. Wer der Betreiber ist, steht nur in der `.env`. Was die App tut, steht in `src/legal.json`, daraus entsteht die Datenschutzerklärung:
+
+```json
+{
+  "public": true,
+  "uses": ["shares"],
+  "data": [{ "what": "Gesehene Filme mit Datum und Sternen", "why": "Dein Tagebuch", "basis": "vertrag", "keep": "Bis du sie löschst", "tables": ["diary"] }],
+  "services": [{ "name": "TMDB", "hosts": ["api.themoviedb.org"], "who": "TMDB Inc.", "where": "USA", "from": "server", "why": "Filmdaten und Plakate", "gets": "Suchbegriff" }],
+  "storage": [{ "key": "movies.*", "why": "Gewählte Ansicht" }],
+  "links": ["letterboxd.com"],
+  "rights": { "export": "Einstellungen, Werkzeuge", "delete": "Einstellungen, Konto" }
+}
+```
+
+| Feld | Bedeutung |
+| --- | --- |
+| `public` | Gibt es Seiten ohne Anmeldung? Dann meldet der Server beim Start und unter Hilfe dem Admin, was in der `.env` fehlt |
+| `uses` | Bausteine mit eigenen Angaben: `shares` für geteilte Regale, `notify` für Benachrichtigungen |
+| `data` | Was gespeichert wird. `basis` ist `vertrag`, `interesse`, `einwilligung` oder `pflicht`, `tables` nennt die Tabellen dazu, `"visitors": true` gilt für Besucher ohne Anmeldung |
+| `services` | Wohin Daten gehen. Bei `"from": "browser"` erfährt der Dienst die IP-Adresse, dann gehört in `reason`, warum es nicht über den eigenen Server geht |
+| `storage` | Namen in `localStorage`, `sessionStorage` und IndexedDB, `*` am Ende steht für den Rest. Cookies mit `"kind": "cookie"` |
+| `links` | Adressen im Code, zu denen nichts übertragen wird, zum Beispiel ein Link zum Antippen |
+
+Was das Kit selbst speichert, ergänzt es. Die Prüfung läuft in `node kit/check.mjs` mit und vergleicht die Datei mit Code und Migrationen. `legalTests(test, expect, { views, guests })` öffnet in den Browser-Tests alle Seiten und bricht ab, wenn eine etwas lädt oder speichert, das nicht beschrieben ist. `guests` sind die Adressen ohne Anmeldung, ohne Schrägstrich am Anfang.
+
+Die Prüfung findet, was fehlt. Ob die Angaben stimmen, weiß nur der Betreiber. Adressen, die erst der Nutzer einträgt (CalDAV, eigener ntfy-Server), sieht sie nicht, die gehören von Hand unter `services`. Eine App ohne dieses Crate bindet `rust/src/legal_page.rs` ein, die Datei braucht nur serde und serde_json.
+
 ### Prüfungen für Sicherheit und Startzeit
 
 Eine neue App bringt alles mit. Eine bestehende bekommt mit `tools/sync.mjs` nur `kit/deny.toml` und `kit/start.mjs`, der Rest kommt von Hand dazu:
@@ -182,9 +213,23 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 | `PUBLIC_URL` | Adresse der App, für Links und Knöpfe in ntfy | Meldungen über ntfy ohne Link und Knöpfe |
 | `NTFY_URL` | Vorgeschlagener ntfy-Server | `https://ntfy.sh` |
 | `LAN_SERVICES` | Erlaubte Dienste im Heimnetz, z. B. `192.168.1.5:5232,ntfy.lan:80` | Nichts im Heimnetz ist erreichbar |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` | Betreiber im Impressum. Öffentlich lesbar, eine ladungsfähige Anschrift ist Pflicht, ein Postfach genügt nicht | Auf den Seiten fehlt der Betreiber, der Admin sieht einen Hinweis |
+| `LEGAL_LOG_DAYS` | Nach wie vielen Tagen der Proxy seine Protokolle löscht, 0 ohne Protokoll | Wie darüber |
 | `SECRET_KEY` | Schlüssel für gespeicherte Passwörter, mindestens 32 Zeichen | `/data/secret.key`, entsteht von selbst |
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
+
+### Von 0.19 auf 0.20
+
+`check.mjs` schlägt an, bis die App ihre Angaben zum Datenschutz hat:
+
+1. `src/legal.json` anlegen, Vorbild ist `template/src/legal.json`. `node kit/check.mjs` nennt, was noch fehlt.
+2. `Legal` einbinden wie in `template/src/main.rs`, `legalBlock()` unter Hilfe vor die Version setzen.
+3. Eigene Seiten mit `data-guest` bekommen die Links: `<footer class="wrap legal-links"><a href="/ext/impressum">Impressum</a><a href="/ext/datenschutz">Datenschutz</a></footer>`.
+4. `legalTests` in `tests/e2e/app.spec.mjs` aufrufen, die vier Zeilen `LEGAL_…` in `docker-compose.yml` und `.env.example` übernehmen.
+5. Wer `share_page::html` selbst aufruft, gibt als letztes Argument an, wo die beiden Seiten liegen, zum Beispiel `"/ext"`.
+
+Hugo-Seiten brauchen `content/impressum.md` und `content/datenschutz.md`. Die Links in der Fußzeile setzt das Theme selbst.
 
 ### Von 0.18 auf 0.19
 
@@ -268,7 +313,7 @@ node tools/sync-hugo.mjs ../meine-seite        # Theme nach themes/bauhaus-kit, 
 cd ../meine-seite && node themes/bauhaus-kit/check.mjs .
 ```
 
-In `hugo.toml`: `theme = "bauhaus-kit"`, Menü `[[menus.main]]` (3 bis 5 Einträge ergeben auch die untere Leiste am Handy, `params.icon` wählt das Symbol: home, info, list, mail, link, user, work, target, file, server), optional `[[menus.footer]]`. Mehrsprachig: `[languages.xx.menus]` je Sprache, der Umschalter erscheint von selbst, Texte des Themes liegen in `i18n/` (de, en) und lassen sich in der Seite überschreiben. Menüeinträge mit `url = "#abschnitt"` und `params.section = "abschnitt"` führen zu Ankern und zeigen beim Scrollen den aktuellen Abschnitt (`aria-current="location"`). `[[menus.profile]]` erscheint im Handy-Menü. Kopf: `params.ogImage`, `ogLocale`, `noindex`, `manifest`, `appleTouchIcon`; `params.scrollProgress = true` zeigt Lesefortschritt (Balken oben, Prozent unten rechts). Eigenes gehört in `layouts/partials/head-extra.html`, `body-end.html` oder ein eigenes `logo.html`. Dienst-Raster: `partial "app-grid.html"` mit Liste aus `name`, `url`, `icon` (Dateien `<icon>-light.svg` und `-dark.svg`). Die Startseite liest `links:` im Frontmatter von `content/_index.md` als Linkkarten. Shortcodes: `button`, `hint`. Ein lauffähiges Beispiel (zweisprachig, mit Ankern und App-Raster) liegt in `hugo/example/`. Die Seite muss unter `/` ausgeliefert werden (Schriften liegen unter `/kit/fonts/`). Eigene Styles kommen nach `assets/css/` und in `params.extraCSS`; `themes/` und `static/kit/` nie ändern.
+In `hugo.toml`: `theme = "bauhaus-kit"`, Menü `[[menus.main]]` (3 bis 5 Einträge ergeben auch die untere Leiste am Handy, `params.icon` wählt das Symbol: home, info, list, mail, link, user, work, target, file, server), optional `[[menus.footer]]`. `content/impressum.md` und `content/datenschutz.md` sind Pflicht und stehen von selbst in der Fußzeile. Mehrsprachig: `[languages.xx.menus]` je Sprache, der Umschalter erscheint von selbst, Texte des Themes liegen in `i18n/` (de, en) und lassen sich in der Seite überschreiben. Menüeinträge mit `url = "#abschnitt"` und `params.section = "abschnitt"` führen zu Ankern und zeigen beim Scrollen den aktuellen Abschnitt (`aria-current="location"`). `[[menus.profile]]` erscheint im Handy-Menü. Kopf: `params.ogImage`, `ogLocale`, `noindex`, `manifest`, `appleTouchIcon`; `params.scrollProgress = true` zeigt Lesefortschritt (Balken oben, Prozent unten rechts). Eigenes gehört in `layouts/partials/head-extra.html`, `body-end.html` oder ein eigenes `logo.html`. Dienst-Raster: `partial "app-grid.html"` mit Liste aus `name`, `url`, `icon` (Dateien `<icon>-light.svg` und `-dark.svg`). Die Startseite liest `links:` im Frontmatter von `content/_index.md` als Linkkarten. Shortcodes: `button`, `hint`. Ein lauffähiges Beispiel (zweisprachig, mit Ankern und App-Raster) liegt in `hugo/example/`. Die Seite muss unter `/` ausgeliefert werden (Schriften liegen unter `/kit/fonts/`). Eigene Styles kommen nach `assets/css/` und in `params.extraCSS`; `themes/` und `static/kit/` nie ändern.
 
 ## Kit in einer App aktualisieren
 
@@ -281,5 +326,5 @@ Ersetzt `kit/` und `web/kit/` und schreibt `kit.lock.json`. Wurde die Kopie in d
 ## Kit ändern
 
 1. Hier ändern, nie in der Kopie einer App.
-2. `node --test tools/check.test.mjs`, in `demo/` `npm test` und in `rust/` `cargo test --all-features`.
+2. `node --test tools/check.test.mjs tools/legal.test.mjs`, in `demo/` `npm test` und in `rust/` `cargo test --all-features`.
 3. Version in `VERSION` und `rust/Cargo.toml` erhöhen, dann in die Apps einspielen und deren Tests laufen lassen.

@@ -2,6 +2,7 @@
 import { nameOf } from '/kit/js/account.js';
 import { html, render } from '/kit/js/dom.js';
 import { keysBlock } from '/kit/js/keys.js';
+import { legalBlock } from '/kit/js/legal.js';
 import { lockBlock } from '/kit/js/lock.js';
 import { appearanceBlocks, backupsBlock, deleteAccountBlock, jobsBlock, sessionBlock, settingsRoutes, versionBlock, versionValue } from '/kit/js/settings.js';
 import { setupBlock } from '/kit/js/setup.js';
@@ -25,6 +26,6 @@ export const settings = settingsRoutes({
       trashBlock(),
     ],
   },
-  hilfe: { value: versionValue, blocks: [firstSteps, setupBlock(), shortcutsBlock(), versionBlock()] },
+  hilfe: { value: versionValue, blocks: [firstSteps, setupBlock(), shortcutsBlock(), legalBlock(), versionBlock()] },
   verwaltung: { blocks: [backupsBlock(), jobsBlock()] },
 });

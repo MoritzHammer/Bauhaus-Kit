@@ -22,7 +22,7 @@ export function syncHugo(site, { force = false } = {}) {
   cpSync(join(KIT, 'web/css'), join(kit, 'css'), { recursive: true });
   cpSync(join(KIT, 'web/fonts'), join(kit, 'fonts'), { recursive: true });
   for (const f of ['theme-boot.js', 'theme.js']) cpSync(join(KIT, 'web/js', f), join(kit, 'js', f));
-  cpSync(join(KIT, 'tools/check.mjs'), join(theme, 'check.mjs'));
+  for (const f of ['tools/check.mjs', 'tools/legal.mjs', 'rust/src/legal-kit.json']) cpSync(join(KIT, f), join(theme, f.split('/').pop()));
   for (const f of ['RULES.md', 'VERSION']) cpSync(join(KIT, f), join(theme, f));
   cpSync(join(KIT, 'VERSION'), join(kit, 'VERSION'));
   const version = readFileSync(join(KIT, 'VERSION'), 'utf8').trim();

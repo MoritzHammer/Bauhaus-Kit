@@ -1,0 +1,14 @@
+{
+  "public": false,
+  "uses": [],
+  "data": [
+    { "what": "Einträge mit Titel und Sternen", "why": "Dafür ist die App da", "basis": "vertrag", "keep": "Bis du sie löschst, danach noch 30 Tage im Papierkorb", "tables": ["entries"] }
+  ],
+  "services": [],
+  "storage": [],
+  "links": [],
+  "rights": {
+    "export": "Einstellungen, Werkzeuge, Export",
+    "delete": "Einstellungen, Konto, Konto und Daten löschen"
+  }
+}
