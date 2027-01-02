@@ -130,6 +130,10 @@ test('Prüfung findet lange Seiten und verdeckte Bilder, ein Raster zählt als e
     document.querySelector('#view-root').style.minHeight = '5200px';
   });
   expect(await designProblems(page)).toEqual([expect.stringContaining('Bildschirme lang'), expect.stringContaining('Verdeckt den Titel')]);
+  // Durchsichtiger body: Gemessen wird auf dem Grund von html, nicht auf Weiß.
+  await page.evaluate(() => { document.documentElement.style.background = 'var(--ink)'; document.body.style.background = 'transparent'; });
+  expect((await designProblems(page)).some((p) => p.startsWith('Kontrast'))).toBe(true);
+  await page.evaluate(() => { document.documentElement.style.background = ''; document.body.style.background = ''; });
   // Rechtstexte stehen vollständig auf einer Seite, egal wie lang.
   await page.evaluate(() => document.querySelector('#main').insertAdjacentHTML('beforeend', '<article class="legal"></article>'));
   expect(await designProblems(page)).toEqual([expect.stringContaining('Verdeckt den Titel')]);
