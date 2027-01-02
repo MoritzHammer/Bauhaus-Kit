@@ -344,7 +344,7 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
     let titles = Arc::new(Mutex::new(vec!["Metropolis"]));
     let now = titles.clone();
     let shares = Shares::new(kit.clone(), move |_, user, what| {
-        let items = now.lock().unwrap().iter().map(|t| ShelfItem { id: "1".into(), title: (*t).into(), size: Some(153), ..Default::default() }).collect();
+        let items = now.lock().unwrap().iter().map(|t| ShelfItem { id: "1".into(), title: (*t).into(), size: Some(153), imprint: Some("Serie"), ..Default::default() }).collect();
         async move {
             if what != "jahr/2026" {
                 return Err(AppError::NotFound);
@@ -370,6 +370,7 @@ async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
     let data = format!("{path}/daten");
     assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"][0]["title"], "Metropolis");
     assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["look"], "dvd");
+    assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"][0]["imprint"], "Serie");
     titles.lock().unwrap().push("M");
     assert_eq!(call_ext(&app, None, "GET", &data, None).await.1["items"].as_array().unwrap().len(), 2);
 
