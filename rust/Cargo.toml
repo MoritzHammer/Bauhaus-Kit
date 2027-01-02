@@ -37,7 +37,7 @@ thiserror = "2"
 tokio = { version = "1", features = ["fs", "net", "rt-multi-thread", "signal", "sync", "macros", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tower = { version = "0.5", features = ["util"], optional = true }
-tower-http = { version = "0.6", features = ["compression-gzip"] }
+tower-http = { version = "0.7", features = ["compression-gzip"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 web-push-native = { version = "0.6", optional = true }
