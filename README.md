@@ -186,6 +186,10 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
 
+### Von 0.18 auf 0.19
+
+Die Designprüfung meldet Icons über 48 px. Schlägt sie an, fehlt dem Icon eine Größe in `app.css`.
+
 ### Von 0.17 auf 0.18
 
 `ShelfItem` hat das neue Feld `imprint`: der Aufdruck der DVD-Hülle, z. B. `Some("Serie")`. Mit `None` bleibt es bei „DVD“. Wer `ShelfItem` ohne `..Default::default()` zusammensetzt, ergänzt das Feld.

@@ -132,6 +132,25 @@ test('Prüfung findet lange Seiten und verdeckte Bilder, ein Raster zählt als e
   expect(await designProblems(page)).toEqual([expect.stringContaining('Bildschirme lang'), expect.stringContaining('Verdeckt den Titel')]);
 });
 
+test('Prüfung findet Icons ohne Größe, Formen dürfen groß sein', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const icons = async (style) => {
+    await page.evaluate(async (css) => {
+      const { html, render } = await import('/kit/js/dom.js');
+      const { shapes } = await import('/kit/js/shapes.js');
+      document.querySelector('#probe')?.remove();
+      const box = Object.assign(document.createElement('div'), { id: 'probe' });
+      render(box, html`<a class="list-row" href="#/"><span class="grow">Filmabend</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>${shapes('x', { cols: 1, rows: 1 })}`);
+      box.querySelector('.list-row svg').style.cssText = css;
+      document.querySelector('#view-root').prepend(box);
+    }, style);
+    return (await designProblems(page)).filter((p) => p.startsWith('Icon'));
+  };
+  expect(await icons('')).toEqual([expect.stringContaining('Filmabend')]);
+  expect(await icons('flex: none; width: 16px; height: 16px')).toEqual([]);
+});
+
 test('Diagramme: keine rote Farbe, gleiche Werte ohne Balken', async ({ page }) => {
   await page.goto('/');
   const got = await page.evaluate(async () => {
