@@ -136,7 +136,7 @@ test('Diagramme: keine rote Farbe, gleiche Werte ohne Balken', async ({ page }) 
   await page.goto('/');
   const got = await page.evaluate(async () => {
     const { barList } = await import('/kit/js/charts.js');
-    const { render } = await import('/kit/js/dom.js');
+    const { html, render } = await import('/kit/js/dom.js');
     const tracks = (values) => render(document.createElement('div'), barList({ title: 'x', data: values.map((value) => ({ label: 'a', value })) })).querySelectorAll('.bar-track').length;
     let error = '';
     try { barList({ title: 'x', tone: 'red', data: [{ label: 'a', value: 1 }] }); } catch (err) { error = err.message; }
@@ -149,7 +149,7 @@ test('Formen: gleicher Text, gleiches Bild, Nachbarn in verschiedenen Farben', a
   await page.goto('/');
   const result = await page.evaluate(async () => {
     const { shapes } = await import('/kit/js/shapes.js');
-    const { render } = await import('/kit/js/dom.js');
+    const { html, render } = await import('/kit/js/dom.js');
     const colors = (seed) => [...render(document.createElement('div'), shapes(seed, { cols: 4, rows: 3 })).querySelectorAll('[class^="shape--"]')].map((el) => el.classList[0]);
     const all = Array.from({ length: 60 }, (_, i) => colors(`Titel ${i}`));
     const clash = all.some((c) => c.some((v, i) => (i % 4 && v === c[i - 1]) || v === c[i - 4]));
@@ -623,6 +623,8 @@ test('Regal mit Filmen: DVD-Hüllen gleich breit, Staffeln als breite Box, jede 
   const width = (name) => page.getByRole('option', { name }).locator('.spine-front').evaluate((el) => el.width.baseVal.value);
   expect(await width(/^Metropolis,/)).toBe(await width(/^Lola rennt,/));
   expect(await width(/^Babylon Berlin S1,/)).toBeGreaterThan(await width(/^Metropolis,/));
+  await expect(page.locator('.spine-logo', { hasText: /^DVD$/ })).toHaveCount(14);
+  await expect(page.locator('.spine-logo', { hasText: /^SERIE$/ })).toHaveCount(2);
   await expect(page.getByText('Breite: Minuten')).toHaveCount(0);
   await expect(page.locator('.spine-pages, .spine-ribbon')).toHaveCount(0);
   await expect(page.locator('.spine--yellow .spine-sticker')).toHaveCount(0);
@@ -631,6 +633,25 @@ test('Regal mit Filmen: DVD-Hüllen gleich breit, Staffeln als breite Box, jede 
     await expect(picked(page)).toHaveText(name);
   }
   expect(await page.evaluate(() => window.csp)).toEqual([]);
+});
+
+test('Regal: Aufdruck passt am Handy auch auf kurze Serien, ein fremdes Regal behält ihn', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/#/regal/filme');
+  const result = await page.evaluate(async () => {
+    const { shelfDrawing, shelfFonts, shelfItems } = await import('/kit/js/shelf.js');
+    const { loadPartner } = await import('/kit/js/shelf-pair.js');
+    const { html, render } = await import('/kit/js/dom.js');
+    await shelfFonts();
+    const data = { look: 'dvd', items: Array.from({ length: 40 }, (_, i) => ({ id: `${i}`, title: `Werk ${i}`, size: 100, ...(i % 2 && { imprint: 'Serie' }) })) };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.querySelector('main').append(svg);
+    render(svg, html`${shelfDrawing({ items: shelfItems(data), width: 358, phone: true }).content()}`);
+    const wide = [...svg.querySelectorAll('.spine')].filter((el) => el.querySelector('.spine-logo').getComputedTextLength() > el.querySelector('.spine-foot').width.baseVal.value).length;
+    window.fetch = async () => new Response(JSON.stringify(data));
+    return { wide, imprint: (await loadPartner('https://example.org/ext/regal/x')).items[1].imprint };
+  });
+  expect(result).toEqual({ wide: 0, imprint: 'Serie' });
 });
 
 test('Regal: gewähltes Werk bleibt am Handy sichtbar, große Regale auf Wunsch ganz', async ({ page }) => {

@@ -186,6 +186,10 @@ Eine Ausnahme für eine Abhängigkeit steht mit Grund in `rust/deny.toml`.
 
 `secret.key` und `push.key` aus `/data` gehören einmal an einen sicheren Ort, getrennt von den Sicherungen. Fehlt `secret.key` nach einem Umzug, lassen sich gespeicherte Passwörter nicht mehr lesen und müssen neu eingegeben werden. Fehlt `push.key`, meldet sich jedes Gerät neu an.
 
+### Von 0.17 auf 0.18
+
+`ShelfItem` hat das neue Feld `imprint`: der Aufdruck der DVD-Hülle, z. B. `Some("Serie")`. Mit `None` bleibt es bei „DVD“. Wer `ShelfItem` ohne `..Default::default()` zusammensetzt, ergänzt das Feld.
+
 ### Von 0.17.0 auf 0.17.1
 
 Geteilte Regale richten sich nach dem Gerät des Besuchers, auch wenn du in der App Tag oder Nacht gewählt hast. Poster und Zeitraffer beginnen ebenso. Eigene öffentliche Seiten bekommen `<html data-guest>`, mit einem Umschalter auf der Seite `data-guest="wahl"`.

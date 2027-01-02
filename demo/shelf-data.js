@@ -52,7 +52,7 @@ export const FILMS = { owner: 'Erika Beispiel', title: 'Lieblingsfilme', look: '
   ['Paris, Texas', 'Wim Wenders', 147, 9],
   ['Babylon Berlin S1', 'Tom Tykwer', 360, 10],
   ['Dekalog', 'Krzysztof Kieślowski', 572, 9],
-]).map((f) => ({ ...f, href: '#/werk' })) };
+]).map((f) => ({ ...f, href: '#/werk', ...(['Babylon Berlin S1', 'Dekalog'].includes(f.title) && { imprint: 'Serie' }) })) };
 // Öffentliche Seiten für den Vergleich und das gemischte Regal.
 export const YEAR_FILMS = { ...FILMS, title: 'Gesehen', mark: '2026', order: 'Datum gesehen', review: { favorite: '2' }, items: FILMS.items.map(({ href, ...f }, i) => ({ ...f, month: 1 + Math.floor((i * 12) / 16) })) };
 export const FRIEND = { ...BOOKS, owner: 'Uli', tips: false, items: [...BOOKS.items.slice(0, 9).map((b, i) => ({ ...b, rating: i % 3 ? b.rating : 3 })), { id: 'x', title: 'Herkunft', by: 'Saša Stanišić', size: 368, rating: 9, month: 3 }, { id: 'y', title: 'Tschick', by: 'Wolfgang Herrndorf', size: 254, rating: 8, month: 8 }] };
