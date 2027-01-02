@@ -130,6 +130,9 @@ test('Prüfung findet lange Seiten und verdeckte Bilder, ein Raster zählt als e
     document.querySelector('#view-root').style.minHeight = '5200px';
   });
   expect(await designProblems(page)).toEqual([expect.stringContaining('Bildschirme lang'), expect.stringContaining('Verdeckt den Titel')]);
+  // Rechtstexte stehen vollständig auf einer Seite, egal wie lang.
+  await page.evaluate(() => document.querySelector('#main').insertAdjacentHTML('beforeend', '<article class="legal"></article>'));
+  expect(await designProblems(page)).toEqual([expect.stringContaining('Verdeckt den Titel')]);
 });
 
 test('Prüfung findet Icons ohne Größe, Formen dürfen groß sein', async ({ page }) => {

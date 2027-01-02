@@ -47,7 +47,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 16. Glas haben nur Kopfzeile, untere Leiste und Meldungen. Dialoge sind deckend.
 17. Formen aus `shapes.js` stehen nur für fehlende Bilder und auf leeren Seiten. Eine leere Seite nennt den nächsten Schritt.
 18. Auf einem Bild liegt höchstens ein Zeichen, nie im oberen Drittel, dort steht meist der Titel (`.poster .badge` **geprüft**). Der Zustand steht als Text darunter.
-19. Am Handy ist eine Seite höchstens sechs Bildschirme lang, danach kommen „Alle ansehen“ oder Unterseiten. **Geprüft** bei 390 px. Ausnahme sind Listen, die beim Scrollen nachladen.
+19. Am Handy ist eine Seite höchstens sechs Bildschirme lang, danach kommen „Alle ansehen“ oder Unterseiten. **Geprüft** bei 390 px. Ausnahmen sind Listen, die beim Scrollen nachladen, und Impressum und Datenschutz, die vollständig auf einer Seite stehen müssen.
 20. Jede App hat ein eigenes Zeichen aus den Formen des Kits. `new-app.mjs` berechnet es aus dem Namen, `tools/mark.mjs` auf Wunsch neu. Farben, Schrift und Papier bleiben überall gleich.
 21. Jedes Icon hat eine feste Größe, höchstens 48 px. Ohne sie füllt es die ganze Zeile. **Geprüft**, aber nur in Ansichten mit Inhalt: Listen in den Browser-Tests auch gefüllt prüfen, mit `designProblems(page)`.
 

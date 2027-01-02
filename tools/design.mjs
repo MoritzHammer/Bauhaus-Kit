@@ -31,7 +31,7 @@ function measure({ maxControls, maxScreens, maxIcon }) {
   if (filled.length > 1) out.push(`${filled.length} gefüllte Hauptknöpfe im ersten Blick`);
   if (firstView.length > maxControls) out.push(`${firstView.length} Bedienelemente im ersten Blick, höchstens ${maxControls}`);
 
-  if (innerWidth >= 390 && innerWidth <= 640 && document.documentElement.scrollHeight > innerHeight * maxScreens) out.push(`Seite ist ${(document.documentElement.scrollHeight / innerHeight).toFixed(1)} Bildschirme lang, höchstens ${maxScreens}`);
+  if (innerWidth >= 390 && innerWidth <= 640 && !main.querySelector('article.legal') && document.documentElement.scrollHeight > innerHeight * maxScreens) out.push(`Seite ist ${(document.documentElement.scrollHeight / innerHeight).toFixed(1)} Bildschirme lang, höchstens ${maxScreens}`);
   for (const mark of [...document.querySelectorAll('.poster .badge')].filter(shown)) {
     const [m, p] = [mark, mark.closest('.poster')].map((el) => el.getBoundingClientRect());
     if (m.top < p.top + p.height / 3) out.push(`Verdeckt den Titel auf dem Bild: ${name(mark)}`);
