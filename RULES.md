@@ -49,6 +49,7 @@ Text auf Rot, Blau und Grün ist `--on-color`, auf Gelb `--on-yellow`.
 18. Auf einem Bild liegt höchstens ein Zeichen, nie im oberen Drittel, dort steht meist der Titel (`.poster .badge` **geprüft**). Der Zustand steht als Text darunter.
 19. Am Handy ist eine Seite höchstens sechs Bildschirme lang, danach kommen „Alle ansehen“ oder Unterseiten. **Geprüft** bei 390 px. Ausnahme sind Listen, die beim Scrollen nachladen.
 20. Jede App hat ein eigenes Zeichen aus den Formen des Kits. `new-app.mjs` berechnet es aus dem Namen, `tools/mark.mjs` auf Wunsch neu. Farben, Schrift und Papier bleiben überall gleich.
+21. Jedes Icon hat eine feste Größe, höchstens 48 px. Ohne sie füllt es die ganze Zeile. **Geprüft**, aber nur in Ansichten mit Inhalt: Listen in den Browser-Tests auch gefüllt prüfen, mit `designProblems(page)`.
 
 ### Diagramme
 
