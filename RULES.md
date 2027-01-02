@@ -181,7 +181,7 @@ Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
 | 2 | Darstellung | ja, **geprüft** | Modus | Modus, Hintergrund, Optionen der Karten, Seitenleiste (nur Desktop), Vibration |
 | 3 | Werkzeuge | sobald es eines gibt | Zustand, etwa „3 ohne Cover“ | **Alle** Werkzeuge: Aufräumen, Zusammenführen, Papierkorb, Speicher, Import, Export |
 | 4 | Eigene Seiten | nein | Zustand, etwa „Verbunden“ | Benachrichtigungen (`notifyPage`), Geräte und Verbindungen |
-| 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Einrichtung und Tour, Tastenbefehle (nur Desktop), zuletzt Version |
+| 5 | Hilfe | ja, **geprüft** | Version | Erste Schritte, Einrichtung und Tour, Tastenbefehle (nur Desktop), Rechtliches (`legalBlock`), zuletzt Version |
 | 6 | Verwaltung | ja, **geprüft**, nur Admin | Offene Aufgaben | Sicherungen, nächtliche Aufgaben, was alle Nutzer betrifft |
 
 „Geprüft“ heißt hier: Ohne die Seite startet die App nicht.
@@ -220,6 +220,7 @@ Eine Liste mit Unterseiten aus `settings.js`, kein Dialog und keine lange Seite.
 ## 6. Ausnahmen und Änderungen
 
 - Jede App ruft `designTests` aus `kit/design.mjs` mit ihren Hauptseiten auf. **Geprüft.**
+- Jede App beschreibt in `src/legal.json`, was sie speichert und wohin sie Daten gibt, und ruft `legalTests` aus `kit/legal.mjs` auf. Jede Seite ohne Anmeldung trägt `data-guest` und Links zu Impressum und Datenschutz. Was gilt: `ARCHITEKTUR.md`, Abschnitt 5. **Geprüft.**
 - `check.mjs` meldet, wenn das Kit der App zwei oder mehr Zwischenversionen zurückliegt. Der Hinweis lässt nichts scheitern.
 - Ausnahme in einer Zeile: Kommentar `kit-ok: Grund` in derselben Zeile. Ohne Grund gilt sie nicht.
 - Altlasten einer umgestellten Seite: `node kit/check.mjs --write-baseline` schreibt `kit.baseline.json` (Hugo-Seiten: `node themes/bauhaus-kit/check.mjs . --write-baseline`). Bekannte Verstöße blockieren dann nicht mehr, neue schon. Abbauen und die Datei neu schreiben.

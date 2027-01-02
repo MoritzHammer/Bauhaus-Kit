@@ -19,6 +19,10 @@ services:
       SECRET_KEY: ${SECRET_KEY:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       LAN_SERVICES: ${LAN_SERVICES:-}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_LOG_DAYS: ${LEGAL_LOG_DAYS:-}
     volumes: ["data:/data"]
     read_only: true
     tmpfs: [/tmp]

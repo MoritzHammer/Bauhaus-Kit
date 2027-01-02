@@ -36,4 +36,5 @@ Lokal starten: `AUTH_MODE=none DATA_DIR=./data cargo run`, dann http://127.0.0.1
 5. Jede Tabelle mit `user_id` braucht `REFERENCES users(id) ON DELETE CASCADE`, sonst lässt sich das Konto nicht löschen.
 6. Was ein Zugangsschlüssel darf, steht in einer eigenen Funktion wie `keys` in `src/entries.rs`. Löschen und Verwaltung gehören nie dazu.
 7. Eintragen und Ändern mit `sendOrKeep` aus `outbox.js`, wenn es auch Stunden später noch richtig ist.
-8. Sollen Daten offline lesbar sein, den Pfad in `web/sw.js` unter `apiCache` eintragen.
+8. Neue Tabelle mit `user_id`, neuer fremder Dienst, neuer Name in `localStorage` oder neues Cookie: in `src/legal.json` beschreiben, daraus entsteht die Datenschutzerklärung. Eine neue Seite ohne Anmeldung braucht die Links zu Impressum und Datenschutz und gehört in `legalTests` unter `guests`.
+9. Sollen Daten offline lesbar sein, den Pfad in `web/sw.js` unter `apiCache` eintragen.

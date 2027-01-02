@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { designProblems, designTests } from '../../kit/design.mjs';
+import { legalTests } from '../../kit/legal.mjs';
 import { startTests } from '../../kit/start.mjs';
 
 const TRICKY = '<img src=x onerror=alert(1)> Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
@@ -240,6 +241,9 @@ test('Einstellungen: alle Pflichtseiten, Version und Sicherungen kommen vom Serv
   await expect(page.locator('[data-value="hilfe"]')).toHaveText(/^Version \d/);
 });
 
-designTests(test, expect, ['#/', '#/suche', '#/suche?q=e', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht']);
+const VIEWS = ['#/', '#/suche', '#/suche?q=e', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/hilfe', '#/settings/verwaltung', '#/gibt-es-nicht'];
+designTests(test, expect, [...VIEWS, 'ext/impressum', 'ext/datenschutz']);
+
+legalTests(test, expect, { views: VIEWS });
 
 startTests(test, expect, { ready: (page) => page.locator('.list-row, #view-root .panel-title') });

@@ -12,5 +12,12 @@ SECRET_KEY=
 PUBLIC_URL=
 # Erlaubte Dienste im Heimnetz mit Port, z. B. 192.168.1.5:5232. Leer: keine.
 LAN_SERVICES=
+# Impressum und Datenschutz, nur nötig mit Seiten ohne Anmeldung. Die Angaben sind dann öffentlich.
+LEGAL_NAME=
+# Ladungsfähige Anschrift, kein Postfach, z. B. Beispielweg 1, 12345 Beispielstadt
+LEGAL_ADDRESS=
+LEGAL_EMAIL=
+# Nach wie vielen Tagen der Proxy seine Protokolle löscht, 0 ohne Protokoll.
+LEGAL_LOG_DAYS=
 BIND_IP=127.0.0.1
 PORT=8090

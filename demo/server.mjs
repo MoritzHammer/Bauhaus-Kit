@@ -24,6 +24,7 @@ const API = {
     { name: 'Datenbank sichern', success_at: '2026-12-27T03:30:00', failed: false },
     { name: 'Papierkorb leeren', success_at: '2026-12-26T03:30:00', failed: true },
   ] },
+  '/api/legal': { missing: ['LEGAL_ADDRESS', 'LEGAL_LOG_DAYS'] },
   '/api/trash': [
     { kind: 'werk', label: 'Werk', id: 7, title: 'Viertes Werk', deleted_at: '2026-12-20T10:00:00Z', purge_at: '2027-01-19T10:00:00Z' },
     { kind: 'werk', label: 'Werk', id: 8, title: 'Fünftes Werk', deleted_at: '2026-12-19T10:00:00Z', purge_at: '2027-01-18T10:00:00Z' },
@@ -60,6 +61,7 @@ const pages = (host) => ({
 API['/ext/regal/wunsch/geschenke'] = { reserved: ['4'], token: 'geheim' };
 API['/api/shares/tipps'] = [{ id: 7, title: 'Der Vorleser', name: 'Uli', message: 'Habe ich an einem Abend gelesen.', created_at: 1798300000 }];
 const SHARE = (await readFile(new URL('../rust/src/share.html', import.meta.url), 'utf8')).replaceAll('{{title}}', 'Gelesen 2026').replace('{{text}}', '64 Bücher');
+const LEGAL = '<footer class="wrap legal-links"><a href="/ext/impressum">Impressum</a><a href="/ext/datenschutz">Datenschutz</a></footer>';
 const HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' };
 
 createServer(async (req, res) => {
@@ -67,7 +69,7 @@ createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     const [, shelf, rest] = path.match(/^\/ext\/regal\/([\w-]+)(\/daten|\/einbetten)?$/) ?? [];
     if (rest === '/daten') { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(pages(req.headers.host)[shelf] ?? BOOKS)); return; }
-    if (shelf) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS }).end(SHARE.replaceAll('{{script}}', rest ? 'shelf-embed' : 'shelf-page')); return; }
+    if (shelf) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...HEADERS }).end(SHARE.replaceAll('{{script}}', rest ? 'shelf-embed' : 'shelf-page').replace('{{legal}}', rest ? '' : LEGAL)); return; }
     if (API[path]) { res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(API[path])); return; }
     const [root, rel] = path.startsWith(`${sep}kit${sep}`) ? [KIT, path.slice(5)] : [HERE, path === sep ? 'index.html' : path];
     const body = await readFile(join(root, rel));

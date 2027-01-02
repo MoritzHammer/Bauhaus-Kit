@@ -338,6 +338,24 @@ async fn push_ist_verschluesselt_und_vergisst_alte_geraete() {
 
 /// Ein Nutzer teilt ein Regal: Nur sein Link zeigt es, es bleibt aktuell, und zurückgezogen ist es sofort weg.
 #[tokio::test]
+async fn impressum_ohne_anmeldung_und_hinweis_nur_fuer_den_admin() {
+    use bauhaus_kit::{legal_page::Operator, Legal};
+    let kit = Kit::init(testing::config("recht"), &M4).await.unwrap();
+    let facts = r#"{ "public": true, "data": [], "rights": { "export": "Werkzeuge", "delete": "Konto" } }"#;
+    let legal = Legal::with(&kit, facts, Operator { name: Some("Erika".into()), ..Default::default() }).unwrap();
+    let app = app_with_ext::<Web>(&kit, legal.routes(), Ext::new(kit.clone()).open(legal.links()));
+    for path in ["/ext/impressum", "/ext/datenschutz"] {
+        assert_eq!(call_ext(&app, None, "GET", path, None).await.0, 200, "{path}");
+    }
+    assert_eq!(call_ext(&app, None, "GET", "/api/legal", None).await.0, 403);
+    assert_eq!(call(&app, "anna", "GET", "/api/legal", None).await.0, 403);
+    assert_eq!(call(&app, "admin", "GET", "/api/legal", None).await.1, json!({ "missing": ["LEGAL_ADDRESS", "LEGAL_EMAIL", "LEGAL_LOG_DAYS"] }));
+    // Ohne Seiten für Fremde fehlt nichts.
+    let private = Legal::with(&kit, &facts.replace("true", "false"), Operator::default()).unwrap();
+    assert_eq!(call(&bauhaus_kit::app::<Web>(&kit, private.routes()), "admin", "GET", "/api/legal", None).await.1, json!({ "missing": [] }));
+}
+
+#[tokio::test]
 async fn geteiltes_regal_ist_oeffentlich_bis_zum_widerruf() {
     use bauhaus_kit::{Look, Shares, Shelf, ShelfItem};
     let kit = Kit::init(testing::config("regal"), &M4).await.unwrap();

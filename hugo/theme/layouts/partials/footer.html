@@ -1,6 +1,9 @@
 <footer class="site-footer">
   <div class="wrap row row--between">
     <p class="hint">{{ with site.Params.footer }}{{ . | markdownify }}{{ else }}{{ site.Title }}{{ end }}</p>
-    {{- range site.Menus.footer }}<a class="footer-link" href="{{ .URL }}">{{ .Name }}</a>{{ end }}
+    {{- $shown := slice }}{{ range site.Menus.footer }}{{ $shown = $shown | append .URL }}<a class="footer-link" href="{{ .URL }}">{{ .Name }}</a>{{ end }}
+    {{- /* Impressum und Datenschutz stehen auf jeder Seite, auch wenn das Menü sie nicht nennt. */ -}}
+    {{- range slice "impressum" "datenschutz" }}{{ with site.GetPage (print "/" .) }}{{ $url := .RelPermalink }}
+    {{- if not (in $shown $url) }}<a class="footer-link" href="{{ $url }}">{{ .Title }}</a>{{ end }}{{ end }}{{ end }}
   </div>
 </footer>

@@ -998,6 +998,13 @@ test('Regal als Poster: jede Menge passt auf jedes Blatt', async ({ page }) => {
   expect(bad).toEqual([]);
 });
 
+test('Hilfe führt zu Impressum und Datenschutz und sagt dem Admin, was fehlt', async ({ page }) => {
+  await page.goto('/#/settings/hilfe');
+  const block = page.locator('#sec-rechtliches');
+  await expect(block.locator('[data-missing]')).toContainText('Anschrift (LEGAL_ADDRESS), wie lange der Proxy Protokolle behält (LEGAL_LOG_DAYS)');
+  await expect(block.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/ext/datenschutz');
+});
+
 const views = ['#/', '#/werk', '#/statistik', '#/regal', '#/regal/filme', '#/teilen', '#/teilen?was=jahr/2026', 'ext/regal/beispiel', 'ext/regal/jahr', 'ext/regal/freund', 'ext/regal/wunsch', '#/suche', '#/suche?q=werk', '#/mehr', '#/settings', '#/settings/konto', '#/settings/darstellung', '#/settings/werkzeuge', '#/settings/benachrichtigungen', '#/settings/hilfe', '#/settings/verwaltung'];
 designTests(test, expect, views);
 test.describe('Bunt', () => {
